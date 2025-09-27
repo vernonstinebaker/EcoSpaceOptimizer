@@ -84,7 +84,7 @@ struct ModelViewerView: View {
                                 .foregroundColor(.white.opacity(0.8))
 
                             if let dimensions = info.dimensions {
-                                Text("Dimensions: \(dimensions)")
+                                Text("Dimensions: \(String(format: "%.2f × %.2f × %.2f", dimensions.x, dimensions.y, dimensions.z))")
                                     .font(.caption)
                                     .foregroundColor(.white.opacity(0.8))
                             }
