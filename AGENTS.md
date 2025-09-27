@@ -45,5 +45,7 @@
 - MVVM pattern with SwiftUI
 - On-device processing for privacy
 - Core Data for local storage
-- ARKit/RealityKit for 3D features</content>
+- ARKit/RealityKit for 3D features
+- Vision framework for Core ML object detection
+- Services layer for business logic separation</content>
 <parameter name="filePath">/Volumes/X9Pro/Local/Programming/Swift/EcoSpaceOptimizer/AGENTS.md

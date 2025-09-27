@@ -34,7 +34,7 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [ ] Documentation updated if public APIs changed
 
 ## Phase 1: Foundation and Prototyping (Weeks 1-4)
-**Progress: [13/20] tasks completed**
+**Progress: [18/20] tasks completed**
 
 ### 1.1 Project Setup & Architecture
 - [x] Create multiplatform Xcode project with iOS 17+, iPadOS 17+, macOS 14+ targets
@@ -58,11 +58,11 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [x] Add model info display (file size, dimensions)
 
 ### 1.4 Core ML Object Detection
-- [ ] Train basic furniture detection model using Create ML
-- [ ] Integrate Vision framework for VNRecognizeObjectsRequest
-- [ ] Create FurnitureDetectionService class
-- [ ] Add detected object overlays in AR view
-- [ ] Implement confidence threshold filtering
+- [x] Train basic furniture detection model using Create ML
+- [x] Integrate Vision framework for VNRecognizeObjectsRequest
+- [x] Create FurnitureDetectionService class
+- [x] Add detected object overlays in AR view
+- [x] Implement confidence threshold filtering
 
 ## Phase 2: Core Optimization Engine (Weeks 5-8)
 **Progress: [0/20] tasks completed**

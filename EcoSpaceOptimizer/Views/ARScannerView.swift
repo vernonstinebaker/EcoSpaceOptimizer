@@ -72,11 +72,57 @@ struct ARScannerView: View {
                                     .frame(width: 50, height: 50)
                             }
                         }
+
+                        // Furniture detection toggle
+                        Button(action: viewModel.toggleFurnitureDetection) {
+                            Image(systemName: viewModel.furnitureDetectionEnabled ? "eye.fill" : "eye.slash")
+                                .font(.title2)
+                                .foregroundColor(.white)
+                                .background(viewModel.furnitureDetectionEnabled ? Color.purple.opacity(0.8) : Color.gray.opacity(0.8))
+                                .clipShape(Circle())
+                                .frame(width: 50, height: 50)
+                        }
                     }
                     .padding(.trailing, 20)
                     .padding(.top, 50)
                 }
                 Spacer()
+
+                // Detection status
+                if viewModel.furnitureDetectionEnabled {
+                    VStack(spacing: 8) {
+                        if viewModel.isDetectingFurniture {
+                            Text("Detecting furniture...")
+                                .font(.caption)
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.purple.opacity(0.8))
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+
+                        if !viewModel.detectedObjects.isEmpty {
+                            Text("\(viewModel.detectedObjects.count) object(s) detected")
+                                .font(.caption)
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.green.opacity(0.8))
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                    }
+                    .padding(.bottom, 20)
+                }
+            }
+
+            // Detected objects overlay
+            if !viewModel.detectedObjects.isEmpty {
+                GeometryReader { geometry in
+                    DetectedObjectsOverlay(
+                        detectedObjects: viewModel.detectedObjects,
+                        viewSize: geometry.size
+                    )
+                }
             }
         }
         .onAppear {

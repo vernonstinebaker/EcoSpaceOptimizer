@@ -16,14 +16,45 @@ class ARScannerViewModel: NSObject, ObservableObject {
     @Published var canCaptureMesh = false
     @Published var error: AROnboardingError?
 
+    // Furniture detection
+    @Published var detectedObjects: [FurnitureDetectionService.DetectedObject] = []
+    @Published var isDetectingFurniture = false
+    @Published var furnitureDetectionEnabled = false
+
     private var arView: ARView?
     private var cancellables = Set<AnyCancellable>()
+    private let furnitureDetectionService = FurnitureDetectionService()
+
+    override init() {
+        super.init()
+        setupFurnitureDetectionBindings()
+    }
+
+    private func setupFurnitureDetectionBindings() {
+        furnitureDetectionService.$detectedObjects
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$detectedObjects)
+
+        furnitureDetectionService.$isProcessing
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$isDetectingFurniture)
+
+        furnitureDetectionService.$error
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] error in
+                if let error = error {
+                    self?.error = .detectionFailed(error)
+                }
+            }
+            .store(in: &cancellables)
+    }
 
     enum AROnboardingError: LocalizedError {
         case cameraPermissionDenied
         case cameraNotAvailable
         case arNotSupported
         case sessionFailed(Error)
+        case detectionFailed(FurnitureDetectionService.DetectionError)
 
         var errorDescription: String? {
             switch self {
@@ -35,6 +66,8 @@ class ARScannerViewModel: NSObject, ObservableObject {
                 return "AR is not supported on this device."
             case .sessionFailed(let error):
                 return "AR session failed: \(error.localizedDescription)"
+            case .detectionFailed(let error):
+                return "Furniture detection failed: \(error.localizedDescription)"
             }
         }
 
@@ -48,6 +81,8 @@ class ARScannerViewModel: NSObject, ObservableObject {
                 return "AR requires a device with LiDAR scanner (iPhone 12 Pro or later)."
             case .sessionFailed:
                 return "Try restarting the app or check device storage space."
+            case .detectionFailed:
+                return "Try adjusting camera angle or lighting conditions."
             }
         }
     }
@@ -172,6 +207,26 @@ class ARScannerViewModel: NSObject, ObservableObject {
     func resetError() {
         error = nil
     }
+
+    func toggleFurnitureDetection() {
+        furnitureDetectionEnabled.toggle()
+        if !furnitureDetectionEnabled {
+            furnitureDetectionService.clearDetections()
+        }
+    }
+
+    func detectFurnitureInCurrentFrame() async {
+        guard furnitureDetectionEnabled,
+              let arView = arView,
+              let currentFrame = arView.session.currentFrame else {
+            return
+        }
+
+        await furnitureDetectionService.detectFurnitureInARFrame(
+            currentFrame.capturedImage,
+            confidenceThreshold: 0.5
+        )
+    }
 }
 
 extension ARScannerViewModel: ARSessionDelegate {
@@ -186,6 +241,13 @@ extension ARScannerViewModel: ARSessionDelegate {
             // Good tracking - increase progress
             scanProgress = min(scanProgress + 0.01, 0.9) // Max 90% until mesh capture
             canCaptureMesh = scanProgress > 0.5 // Allow capture after 50% progress
+
+            // Trigger furniture detection periodically when enabled
+            if furnitureDetectionEnabled && !isDetectingFurniture {
+                Task {
+                    await detectFurnitureInCurrentFrame()
+                }
+            }
         case .limited(let reason):
             // Limited tracking - slow progress
             switch reason {
