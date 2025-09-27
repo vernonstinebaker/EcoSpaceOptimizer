@@ -34,14 +34,14 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [ ] Documentation updated if public APIs changed
 
 ## Phase 1: Foundation and Prototyping (Weeks 1-4)
-**Progress: [18/20] tasks completed**
+**Progress: [20/20] tasks completed**
 
 ### 1.1 Project Setup & Architecture
 - [x] Create multiplatform Xcode project with iOS 17+, iPadOS 17+, macOS 14+ targets
 - [x] Configure ARKit/RealityKit entitlements and capabilities (camera usage description needed in Xcode project settings)
 - [x] Set up Core Data stack with CloudKit sync
 - [x] Create basic MVVM folder structure (Models, Views, ViewModels)
-- [ ] Initialize Swift Package Manager dependencies (if any)
+- [x] Initialize Swift Package Manager dependencies (if any)
 
 ### 1.2 Basic AR Scanner Foundation
 - [x] Create ARScannerView with ARView container
