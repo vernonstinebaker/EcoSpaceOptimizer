@@ -34,7 +34,7 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [ ] Documentation updated if public APIs changed
 
 ## Phase 1: Foundation and Prototyping (Weeks 1-4)
-**Progress: [8/20] tasks completed**
+**Progress: [13/20] tasks completed**
 
 ### 1.1 Project Setup & Architecture
 - [x] Create multiplatform Xcode project with iOS 17+, iPadOS 17+, macOS 14+ targets
@@ -51,11 +51,11 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [x] Add basic mesh capture and USDZ export functionality
 
 ### 1.3 3D Model Viewer
-- [ ] Build ModelViewer SwiftUI view with RealityView
-- [ ] Implement gesture recognizers (rotation, pinch, pan)
-- [ ] Add model loading from USDZ files
-- [ ] Create basic lighting and camera controls
-- [ ] Add model info display (file size, dimensions)
+- [x] Build ModelViewer SwiftUI view with RealityView
+- [x] Implement gesture recognizers (rotation, pinch, pan)
+- [x] Add model loading from USDZ files
+- [x] Create basic lighting and camera controls
+- [x] Add model info display (file size, dimensions)
 
 ### 1.4 Core ML Object Detection
 - [ ] Train basic furniture detection model using Create ML
