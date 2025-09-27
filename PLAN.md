@@ -38,9 +38,9 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 
 ### 1.1 Project Setup & Architecture
 - [x] Create multiplatform Xcode project with iOS 17+, iPadOS 17+, macOS 14+ targets
-- [ ] Configure ARKit/RealityKit entitlements and capabilities
-- [ ] Set up Core Data stack with CloudKit sync
-- [ ] Create basic MVVM folder structure (Models, Views, ViewModels)
+- [x] Configure ARKit/RealityKit entitlements and capabilities (camera usage description needed in Xcode project settings)
+- [x] Set up Core Data stack with CloudKit sync
+- [x] Create basic MVVM folder structure (Models, Views, ViewModels)
 - [ ] Initialize Swift Package Manager dependencies (if any)
 
 ### 1.2 Basic AR Scanner Foundation
