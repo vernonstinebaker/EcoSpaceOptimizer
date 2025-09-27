@@ -65,14 +65,14 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [x] Implement confidence threshold filtering
 
 ## Phase 2: Core Optimization Engine (Weeks 5-8)
-**Progress: [0/20] tasks completed**
+**Progress: [5/20] tasks completed**
 
 ### 2.1 Layout Optimization Algorithm
-- [ ] Create RoomLayout model with furniture positions
-- [ ] Implement basic force-directed layout algorithm
-- [ ] Add pathfinding for walkway optimization
-- [ ] Create LayoutOptimizer service class
-- [ ] Add vibe-based weighting system
+- [x] Create RoomLayout model with furniture positions
+- [x] Implement basic force-directed layout algorithm
+- [x] Add pathfinding for walkway optimization
+- [x] Create LayoutOptimizer service class
+- [x] Add vibe-based weighting system
 
 ### 2.2 Furniture Catalog
 - [ ] Design FurnitureItem model with dimensions and properties
