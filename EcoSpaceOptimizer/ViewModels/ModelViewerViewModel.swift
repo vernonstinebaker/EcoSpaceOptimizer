@@ -17,7 +17,6 @@ class ModelViewerViewModel: NSObject, ObservableObject {
 
     private var arView: ARView?
     private var modelEntity: ModelEntity?
-    private var cancellables = Set<AnyCancellable>()
 
     enum ModelViewerError: LocalizedError {
         case invalidURL
@@ -111,15 +110,17 @@ class ModelViewerViewModel: NSObject, ObservableObject {
             let fileName = url.lastPathComponent
 
             // Load the model asynchronously
-            Task {
+            Task { [weak self] in
                 do {
                     let entity = try await ModelEntity(contentsOf: url)
                     await MainActor.run {
+                        guard let self = self else { return }
                         self.isLoading = false
                         self.handleLoadedModel(entity, name: fileName, fileSize: fileSize)
                     }
                 } catch {
                     await MainActor.run {
+                        guard let self = self else { return }
                         self.isLoading = false
                         self.error = .loadFailed(error)
                     }

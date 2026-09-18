@@ -15,8 +15,6 @@ class LayoutOptimizer: ObservableObject {
     @Published var optimizationProgress: Double = 0.0
     @Published var currentLayout: RoomLayout?
 
-    private var cancellables = Set<AnyCancellable>()
-
     enum OptimizationError: LocalizedError {
         case invalidLayout
         case noMovableFurniture
@@ -201,7 +199,7 @@ class LayoutOptimizer: ObservableObject {
         // Ensure clear paths to doors
         let doors = roomFeatures.filter { $0.type == .door }
         for door in doors {
-            let walkwayForce = ensureWalkwayToFeature(item: item, feature: door, allItems: allItems, minWidth: 0.9) // 3 feet minimum
+            let walkwayForce = ensureWalkwayToFeature(item: item, feature: door, allItems: allItems, minWidth: 0.9, roomBounds: roomBounds) // 3 feet minimum
             forces.append(walkwayForce)
         }
 
@@ -216,7 +214,8 @@ class LayoutOptimizer: ObservableObject {
                 to: tableItems,
                 currentItem: item,
                 allItems: allItems,
-                minWidth: 0.6 // 2 feet minimum
+                minWidth: 0.6, // 2 feet minimum
+                roomBounds: roomBounds
             )
             forces.append(walkwayForce)
         }
@@ -228,7 +227,7 @@ class LayoutOptimizer: ObservableObject {
         return forces
     }
 
-    private func ensureWalkwayToFeature(item: FurniturePlacement, feature: RoomFeature, allItems: [FurniturePlacement], minWidth: Double) -> SIMD3<Double> {
+    private func ensureWalkwayToFeature(item: FurniturePlacement, feature: RoomFeature, allItems: [FurniturePlacement], minWidth: Double, roomBounds: CGRect) -> SIMD3<Double> {
         let itemCenter = item.position
         let featureCenter = feature.position
 
@@ -252,8 +251,8 @@ class LayoutOptimizer: ObservableObject {
             let leftPosition = itemCenter + perpendicularDirection * minWidth
             let rightPosition = itemCenter - perpendicularDirection * minWidth
 
-            let leftSpace = calculateSpaceAt(position: leftPosition, allItems: allItems, roomBounds: CGRect(x: 0, y: 0, width: 4, height: 4)) // Assuming 4x4 room for now
-            let rightSpace = calculateSpaceAt(position: rightPosition, allItems: allItems, roomBounds: CGRect(x: 0, y: 0, width: 4, height: 4))
+            let leftSpace = calculateSpaceAt(position: leftPosition, allItems: allItems, roomBounds: roomBounds)
+            let rightSpace = calculateSpaceAt(position: rightPosition, allItems: allItems, roomBounds: roomBounds)
 
             return leftSpace > rightSpace ? perpendicularDirection : -perpendicularDirection
         }
@@ -261,7 +260,7 @@ class LayoutOptimizer: ObservableObject {
         return SIMD3<Double>(0, 0, 0)
     }
 
-    private func ensureWalkwayBetweenGroups(from group1: [FurniturePlacement], to group2: [FurniturePlacement], currentItem: FurniturePlacement, allItems: [FurniturePlacement], minWidth: Double) -> SIMD3<Double> {
+    private func ensureWalkwayBetweenGroups(from group1: [FurniturePlacement], to group2: [FurniturePlacement], currentItem: FurniturePlacement, allItems: [FurniturePlacement], minWidth: Double, roomBounds: CGRect) -> SIMD3<Double> {
         // Calculate centroids of each group
         let centroid1 = calculateCentroid(of: group1)
         let centroid2 = calculateCentroid(of: group2)
@@ -282,8 +281,8 @@ class LayoutOptimizer: ObservableObject {
                 let leftPosition = currentItem.position + perpendicularDirection * minWidth
                 let rightPosition = currentItem.position - perpendicularDirection * minWidth
 
-                let leftSpace = calculateSpaceAt(position: leftPosition, allItems: allItems, roomBounds: CGRect(x: 0, y: 0, width: 4, height: 4))
-                let rightSpace = calculateSpaceAt(position: rightPosition, allItems: allItems, roomBounds: CGRect(x: 0, y: 0, width: 4, height: 4))
+                let leftSpace = calculateSpaceAt(position: leftPosition, allItems: allItems, roomBounds: roomBounds)
+                let rightSpace = calculateSpaceAt(position: rightPosition, allItems: allItems, roomBounds: roomBounds)
 
                 return leftSpace > rightSpace ? perpendicularDirection * 1.5 : -perpendicularDirection * 1.5
             }

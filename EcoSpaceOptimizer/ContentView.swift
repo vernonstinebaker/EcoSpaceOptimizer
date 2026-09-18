@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    @StateObject private var arViewModel = ARScannerViewModel()
+    
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
@@ -21,16 +23,30 @@ struct ContentView: View {
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
 
-                NavigationLink(destination: ARScannerView()) {
-                    HStack {
-                        Image(systemName: "camera.viewfinder")
-                        Text("Start Room Scan")
+                VStack(spacing: 16) {
+                    NavigationLink(destination: ARScannerView(viewModel: arViewModel)) {
+                        HStack {
+                            Image(systemName: "camera.viewfinder")
+                            Text("Start Room Scan")
+                        }
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .padding()
+                        .background(Color.blue)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .padding()
-                    .background(Color.blue)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    NavigationLink(destination: SuggestionsList()) {
+                        HStack {
+                            Image(systemName: "lightbulb.max.fill")
+                            Text("View Suggestions")
+                        }
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .padding()
+                        .background(Color.orange)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
                 }
                 .padding(.top, 20)
             }

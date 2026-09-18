@@ -7,7 +7,6 @@
 
 import SwiftData
 import Foundation
-import RealityKit
 
 @Model
 final class RoomLayout {
@@ -198,6 +197,18 @@ enum FurnitureCategory: String, Codable {
     case decor = "Decor"
     case appliances = "Appliances"
     case bedding = "Bedding"
+
+    var displayName: String {
+        switch self {
+        case .seating: return "Seating"
+        case .tables: return "Tables"
+        case .storage: return "Storage"
+        case .lighting: return "Lighting"
+        case .decor: return "Decor"
+        case .appliances: return "Appliances"
+        case .bedding: return "Bedding"
+        }
+    }
 }
 
 struct RoomFeature: Codable, Identifiable {

@@ -65,7 +65,7 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [x] Implement confidence threshold filtering
 
 ## Phase 2: Core Optimization Engine (Weeks 5-8)
-**Progress: [5/20] tasks completed**
+**Progress: [15/20] tasks completed**
 
 ### 2.1 Layout Optimization Algorithm
 - [x] Create RoomLayout model with furniture positions
@@ -75,23 +75,23 @@ This plan provides a granular, trackable roadmap for developing EcoSpace Optimiz
 - [x] Add vibe-based weighting system
 
 ### 2.2 Furniture Catalog
-- [ ] Design FurnitureItem model with dimensions and properties
-- [ ] Create JSON-based catalog data structure
-- [ ] Build FurnitureBrowser SwiftUI view
-- [ ] Add search and filtering capabilities
-- [ ] Implement catalog persistence
+- [x] Design FurnitureItem model with dimensions and properties
+- [x] Create JSON-based catalog data structure
+- [x] Build FurnitureBrowser SwiftUI view
+- [x] Add search and filtering capabilities
+- [x] Implement catalog persistence
 
 ### 2.3 AR Furniture Placement
-- [ ] Extend ARView for furniture placement mode
-- [ ] Implement raycasting for surface detection
-- [ ] Add Entity attachment and physics bodies
-- [ ] Create drag-and-drop interaction system
-- [ ] Add collision detection and snapping
+- [x] Extend ARView for furniture placement mode
+- [x] Implement raycasting for surface detection
+- [x] Add Entity attachment and physics bodies
+- [x] Create drag-and-drop interaction system
+- [x] Add collision detection and snapping
 
 ### 2.4 Layout Suggestions UI
-- [ ] Build SuggestionsList view with layout previews
-- [ ] Create LayoutSuggestion model with before/after states
-- [ ] Add suggestion comparison interface
+- [x] Build SuggestionsList view with layout previews
+- [x] Create LayoutSuggestion model with before/after states
+- [x] Add suggestion comparison interface
 - [ ] Implement suggestion saving and loading
 - [ ] Add export functionality for suggestions
 
