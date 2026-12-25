@@ -15,6 +15,7 @@ struct StudioView: View {
 
     @State private var viewMode: StudioViewMode = .floorplan2D
     @State private var showingProposals = false
+    @State private var launchCompareProposal: OptimizationProposal?
     @State private var showingNewRoom = false
     @State private var showingImporter = false
     @State private var exportedURL: URL?
@@ -73,30 +74,50 @@ struct StudioView: View {
                     // Vibe chips
                     vibeSelector
 
-                    // Primary Optimize CTA
-                    Button {
-                        let proposals = store.runOptimization()
-                        hapticOptimizeCount += 1
-                        if !proposals.isEmpty {
-                            showingProposals = true
+                    // Primary Optimize CTA (or Browse Catalog when room is empty)
+                    if store.activeRoom.furnitureItems.isEmpty {
+                        Button {
+                            store.selectedTab = .catalog
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "plus.circle")
+                                    .font(.body.weight(.semibold))
+                                Text("Add Pieces from Catalog")
+                                    .font(.headline)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 52)
+                            .background(AppTheme.sageButtonFill)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
                         }
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "wand.and.rays")
-                                .font(.body.weight(.semibold))
-                            Text("Optimize Space")
-                                .font(.headline)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Add Pieces from Catalog")
+                    } else {
+                        Button {
+                            let proposals = store.runOptimization()
+                            hapticOptimizeCount += 1
+                            if !proposals.isEmpty {
+                                showingProposals = true
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "wand.and.rays")
+                                    .font(.body.weight(.semibold))
+                                Text("Optimize Space")
+                                    .font(.headline)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 52)
+                            .background(AppTheme.sageButtonFill)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 52)
-                        .background(AppTheme.sage)
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+                        .buttonStyle(.plain)
+                        .sensoryFeedback(.success, trigger: hapticOptimizeCount)
+                        .accessibilityLabel("Optimize Space")
+                        .accessibilityHint("Generates 3 optimized layouts using walkway flow, daylight, and vibe alignment")
                     }
-                    .buttonStyle(.plain)
-                    .sensoryFeedback(.success, trigger: hapticOptimizeCount)
-                    .accessibilityLabel("Optimize Space")
-                    .accessibilityHint("Generates 3 optimized layouts using walkway flow, daylight, and vibe alignment")
 
                     if let optErr = store.optimizer.lastError {
                         Text(optErr)
@@ -169,6 +190,12 @@ struct StudioView: View {
             .sheet(isPresented: $showingProposals) {
                 OptimizationSheetView(proposals: store.proposals)
             }
+            .sheet(item: $launchCompareProposal) { proposal in
+                LayoutComparisonView(proposal: proposal, initialMode: launchCompareMode)
+            }
+            .onAppear {
+                applyStudioLaunchRoute()
+            }
             .sheet(isPresented: $showingNewRoom) {
                 NewRoomSheet()
             }
@@ -197,23 +224,50 @@ struct StudioView: View {
             } message: {
                 Text(importError ?? "")
             }
-            .overlay(alignment: .top) {
+            .safeAreaInset(edge: .bottom) {
                 if let banner = store.bannerMessage {
                     Text(banner)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(AppTheme.sage, in: Capsule())
-                        .shadow(radius: 6, y: 3)
-                        .padding(.top, 8)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .background(AppTheme.sageButtonFill, in: Capsule())
+                        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                        .padding(.bottom, 6)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                         .task(id: banner) {
                             try? await Task.sleep(for: .seconds(2.2))
                             withAnimation { store.bannerMessage = nil }
                         }
                 }
             }
+        }
+    }
+
+    private var launchCompareMode: LayoutComparisonView.CompareMode {
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "--route"), idx + 1 < args.count, args[idx + 1] == "compare-split" {
+            return .split
+        }
+        return .after
+    }
+
+    private func applyStudioLaunchRoute() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "--route"), idx + 1 < args.count else { return }
+        switch args[idx + 1] {
+        case "studio-2d":
+            viewMode = .floorplan2D
+        case "studio-3d":
+            viewMode = .model3D
+        case "optimize":
+            _ = store.runOptimization()
+            showingProposals = true
+        case "compare", "compare-split":
+            let proposals = store.runOptimization()
+            launchCompareProposal = proposals.first
+        default:
+            break
         }
     }
 
@@ -277,7 +331,7 @@ struct StudioView: View {
     }
 
     private func viewportSection(analysis: RoomAnalysis) -> some View {
-        ZStack {
+        Group {
             if viewMode == .floorplan2D {
                 FloorplanCanvasView(
                     snapshot: store.activeRoom,
@@ -303,8 +357,8 @@ struct StudioView: View {
                 )
             }
         }
+        .frame(maxWidth: .infinity)
         .frame(height: 310)
-        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: viewMode)
     }
 
     private func selectedItemBar(_ placement: FurniturePlacement) -> some View {

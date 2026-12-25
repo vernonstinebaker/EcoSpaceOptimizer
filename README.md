@@ -1,161 +1,51 @@
 # EcoSpace Optimizer
 
-[![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20macOS-blue.svg)](https://developer.apple.com/swift/)
-[![Swift](https://img.shields.io/badge/Swift-5.9+-orange.svg)](https://swift.org)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+An offline-first SwiftUI studio for inspecting rooms in 2D and 3D, analyzing walkway flow and window daylight, and optimizing furniture placement for flow, light, and sustainability.
 
-Transform your living space into an eco-friendly sanctuary with AI-powered optimization and AR visualization. EcoSpace Optimizer helps urban dwellers and tiny home enthusiasts maximize functionality while minimizing environmental impact.
+## Screenshots
 
-## 🌟 Key Features
+| Studio (2D Floorplan) | Studio (3D Scene) | Before / After Split |
+| :---: | :---: | :---: |
+| ![Studio 2D Light](docs/screenshots/01-studio-2d-light.png) | ![Studio 3D Light](docs/screenshots/02-studio-3d-light.png) | ![Before After Split](docs/screenshots/03-compare-split-light.png) |
 
-### 🏠 Smart Room Scanning
-- **LiDAR-powered 3D scanning** on iPhone/iPad Pro
-- **Photorealistic mesh capture** with automatic furniture detection
-- **Multi-room support** for whole-home optimization
-- **Apple Pencil refinement** on iPad for precise editing
+| Furniture Catalog | Simulator / Non-LiDAR Fallback | Studio (Dark Mode) |
+| :---: | :---: | :---: |
+| ![Catalog Light](docs/screenshots/04-catalog-light.png) | ![Scan Fallback](docs/screenshots/05-scan-fallback-light.png) | ![Studio 2D Dark](docs/screenshots/06-studio-2d-dark.png) |
 
-### 🤖 AI-Driven Optimization
-- **Intelligent layout suggestions** based on your space and preferences
-- **Vibe-based customization** (minimalist, boho eco, tech-forward)
-- **Tiny home templates** with vertical storage optimization
-- **Collision detection** and feasibility checking
+## What It Does
 
-### 🌱 Eco-Audit Integration
-- **Automated energy analysis** scoring rooms 1-100 on eco-efficiency
-- **Utility bill processing** with trend analysis and savings predictions
-- **Sunlight simulation** for natural lighting optimization
-- **Carbon footprint tracking** with actionable recommendations
+- **Instant Architectural Studio** — Opens immediately into 4 built-in room specimens (`Sunlit Studio Loft`, `Compact Home Office`, `Nordic Living Room`, `Tiny Home Micro-Suite`) so the full app works offline, on Simulator, and on non-LiDAR devices.
+- **Interactive 2D Floorplan & 3D Scene** — Drag furniture on a drafting-grid floorplan with rotation-aware bounds, lock/unlock, rotate 90°, delete, undo/redo, daylight cones, door swing arcs, radiator markers, and a compact legend. Switch to a warm SceneKit 3D architectural model with orbit/zoom controls, multi-part furniture geometry, sunlight floor patches, and live collision highlighting.
+- **Real Spatial Geometry Analyzer** — Computes exact rotated-footprint overlaps, wall bounds, 10 cm grid BFS walkway reachability, doorway clearance, tall-item window daylight blocking, radiator airflow clearance, eco-material ratings, vibe alignment, and deterministic annual kWh / kg CO₂ / USD savings estimates.
+- **One-Tap Layout Optimizer** — Generates 3 distinct, bounded optimization proposals (`Daylight & Eco Flow`, `Open Walkway Minimalist`, `Balanced Social Hub`) while respecting locked/fixed items. Compare **Before / After / Split** with real metric deltas, apply directly to the Studio (with undo support), or save proposals to SwiftData history.
+- **Eco-Rated Furniture Catalog** — 28 built-in pieces across 7 categories with search, category pills, Favorites persistence, eco ratings (1–5 leaves), custom piece creation, and one-tap **Add to Room**.
+- **JSON & USDZ Import / Export** — Strictly validated JSON room serialization and real SceneKit/ModelIO `.usdz` 3D export with built-in USDZ inspection and `ShareLink` export.
+- **Privacy-First AR Scanner** — Requests Camera permission only when starting a live scan on supported hardware; degrades gracefully on Simulator and non-LiDAR devices with built-in specimens, custom dimensions, JSON import, and an on-device Vision pipeline check.
+- **Settings & Profiles** — Metric/Imperial unit formatting, space size & default vibe preferences, saved room management, saved proposal history, and version info (`YYYY.M.D (YYYYMMDDNN, hash)`).
 
-### 🎮 Gamification & Community
-- **Green Points system** rewarding sustainable improvements
-- **Daily challenges** and achievement badges
-- **Community design gallery** with user-created templates
-- **Real-time collaboration** for shared spaces
+## How to Build & Test
 
-### 📱 Multiplatform Experience
-- **Native SwiftUI** across iOS, iPadOS, and macOS
-- **AR previews** with immersive before/after visualization
-- **Offline-first** with optional iCloud sync
-- **Privacy-focused** with on-device processing
+Requires Xcode 27+ (iOS 26.0+ / iOS 27 Simulator). No accounts, API keys, or third-party dependencies.
 
-## 🚀 Getting Started
-
-### Requirements
-- **iOS 17.0+** or **iPadOS 17.0+** or **macOS 14.0+**
-- **LiDAR scanner** (iPhone 12 Pro+, iPad Pro 2020+) for AR features
-- **Xcode 16+** for development
-
-### Installation
-
-#### For Users
-EcoSpace Optimizer will be available on the App Store. Stay tuned for release!
-
-#### For Developers
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yourusername/ecospace-optimizer.git
-   cd ecospace-optimizer
-   ```
-
-2. **Open in Xcode**
-   ```bash
-   open EcoSpaceOptimizer.xcodeproj
-   ```
-
-3. **Build and Run**
-   - Select your target device/simulator
-   - Press `Cmd + R` to build and run
-
-### Quick Start
-1. **Launch the app** and complete the onboarding quiz
-2. **Scan your room** using the AR scanner (hold device steady while walking around)
-3. **View AI suggestions** and customize based on your vibe preferences
-4. **Preview in AR** to see changes in your actual space
-5. **Track progress** with eco-audits and gamification features
-
-## 🛠️ Development
-
-### Project Structure
-```
-EcoSpaceOptimizer/
-├── EcoSpaceOptimizer/          # Main app source
-│   ├── Models/                 # Data models
-│   ├── Views/                  # SwiftUI views
-│   ├── ViewModels/            # Business logic
-│   ├── Services/              # Core services (AR, ML, etc.)
-│   └── Assets.xcassets/       # App assets
-├── EcoSpaceOptimizerTests/     # Unit tests
-├── EcoSpaceOptimizerUITests/   # UI tests
-├── AGENTS.md                   # Development guidelines
-├── PLAN.md                     # Detailed development plan
-└── PROJECT.md                  # High-level project overview
-```
-
-### Building
 ```bash
 # Build for iOS Simulator
-xcodebuild -scheme EcoSpaceOptimizer -sdk iphonesimulator
+xcodebuild -project EcoSpaceOptimizer.xcodeproj -scheme EcoSpaceOptimizer -destination 'platform=iOS Simulator,name=iPhone 17' build
 
-# Run all tests
-xcodebuild test -scheme EcoSpaceOptimizer -destination 'platform=iOS Simulator,name=iPhone 15'
+# Run Swift Testing unit tests (21 tests across 5 suites)
+xcodebuild test -project EcoSpaceOptimizer.xcodeproj -scheme EcoSpaceOptimizer -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:EcoSpaceOptimizerTests
 
-# Run specific test
-swift test --filter EcoSpaceOptimizerTests/example
+# Run XCTest UI smoke tests
+xcodebuild test -project EcoSpaceOptimizer.xcodeproj -scheme EcoSpaceOptimizer -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:EcoSpaceOptimizerUITests
 ```
 
-### Contributing
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
+## Honest Strengths & Limitations
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+- **Strengths**: 100% offline and on-device; real deterministic geometry and 10 cm BFS circulation scoring; crisp Architectural Daylight Light & Dark UI; Swift 6 strict concurrency with `@Observable` and zero Swift compiler warnings; full local SwiftData persistence with in-memory fallback; 21/21 unit tests (mutation-checked) and 5/5 UI tests passing.
+- **Limitations / Pending Physical Verification** (see [NEEDS_HUMAN.md](NEEDS_HUMAN.md)):
+  - Live LiDAR `ARWorldTrackingConfiguration` mesh scanning and the physical iOS camera permission prompt have not been tested on physical hardware (Simulator/non-LiDAR fallback and denied recovery flows are verified).
+  - The 3D USDZ exporter generates clean architectural geometry from dimensions and category colors rather than photorealistic textures.
+  - Energy/CO₂/USD savings are transparent heuristic estimates tied to daylight/radiator clearance and material ratings, not utility-bill forecasts.
 
-### Code Style
-Follow the guidelines in [AGENTS.md](AGENTS.md) for consistent code style and development practices.
+## License
 
-## 📋 Roadmap
-
-- ✅ **Phase 1**: Foundation and AR scanning (Weeks 1-4)
-- 🔄 **Phase 2**: Core optimization engine (Weeks 5-8)
-- 📅 **Phase 3**: Eco-audit integration (Weeks 9-12)
-- 📅 **Phase 4**: Community features & polish (Weeks 13-16)
-
-See [PLAN.md](PLAN.md) for detailed development tasks and milestones.
-
-## 🏗️ Architecture
-
-### Tech Stack
-- **Language**: Swift 5.9+
-- **UI Framework**: SwiftUI with multiplatform support
-- **AR Engine**: ARKit 7+ / RealityKit
-- **AI/ML**: Core ML with Vision framework
-- **Data Storage**: Core Data with CloudKit sync
-- **Testing**: Swift Testing + XCTest
-
-### Design Patterns
-- **MVVM** architecture with SwiftUI
-- **Dependency injection** for services
-- **Observable objects** for state management
-- **Result types** for error handling
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- Built with ❤️ using Apple's SwiftUI and AR frameworks
-- Inspired by the need for sustainable urban living
-- Special thanks to the Swift and AR communities
-
-## 📞 Support
-
-- **Issues**: [GitHub Issues](https://github.com/yourusername/ecospace-optimizer/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/ecospace-optimizer/discussions)
-- **Email**: support@ecospaceoptimizer.com
-
----
-
-**EcoSpace Optimizer** - Making sustainable living beautiful and achievable. 🌍✨
+MIT License — see [LICENSE.md](LICENSE.md).

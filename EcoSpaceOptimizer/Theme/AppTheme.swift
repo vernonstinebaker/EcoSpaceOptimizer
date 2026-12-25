@@ -21,6 +21,8 @@ enum AppTheme {
     static let rule = adaptiveColor(light: (0.867, 0.847, 0.808), dark: (0.204, 0.224, 0.251))
 
     static let sage = adaptiveColor(light: (0.176, 0.416, 0.310), dark: (0.322, 0.718, 0.533))
+    /// Deep forest sage for solid primary buttons with crisp white text (WCAG AA+ in Light & Dark).
+    static let sageButtonFill = Color(red: 0.165, green: 0.396, blue: 0.294)
     static let sageSoft = adaptiveColor(light: (0.890, 0.933, 0.910), dark: (0.118, 0.208, 0.169))
     static let terracotta = adaptiveColor(light: (0.788, 0.416, 0.231), dark: (0.878, 0.525, 0.341))
     static let terracottaSoft = adaptiveColor(light: (0.969, 0.910, 0.882), dark: (0.239, 0.149, 0.114))

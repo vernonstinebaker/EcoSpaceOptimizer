@@ -236,11 +236,13 @@ private struct FurnitureItemCard: View {
             Button(action: onAddToRoom) {
                 Label("Add to Room", systemImage: "plus")
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.sage)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 34)
+                    .background(AppTheme.sageSoft, in: Capsule())
+                    .overlay(Capsule().stroke(AppTheme.sage.opacity(0.45), lineWidth: 1))
             }
-            .buttonStyle(.bordered)
-            .tint(AppTheme.sage)
+            .buttonStyle(.plain)
         }
         .padding(10)
         .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))

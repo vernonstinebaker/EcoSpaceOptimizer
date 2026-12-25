@@ -248,7 +248,7 @@ nonisolated enum RoomSpecimenLibrary {
                 FurniturePlacement(furnitureItem: bed, position: SIMD3(2.65, 0, 1.15)),
                 FurniturePlacement(furnitureItem: wardrobe, position: SIMD3(1.5, 0, 0.35)),
                 FurniturePlacement(furnitureItem: desk, position: SIMD3(0.7, 0, 1.35)),
-                FurniturePlacement(furnitureItem: stool, position: SIMD3(1.15, 0, 1.55)), // slight pinch near desk
+                FurniturePlacement(furnitureItem: stool, position: SIMD3(1.22, 0, 1.88)), // tight pinch near desk
                 FurniturePlacement(furnitureItem: fridge, position: SIMD3(3.2, 0, 2.8), isFixed: true),
                 FurniturePlacement(furnitureItem: plant, position: SIMD3(0.45, 0, 2.65))
             ],

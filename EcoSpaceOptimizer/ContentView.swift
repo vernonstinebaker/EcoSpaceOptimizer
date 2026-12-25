@@ -44,6 +44,33 @@ struct ContentView: View {
         .environment(catalog)
         .onAppear {
             store.attach(modelContext: modelContext)
+            applyLaunchRouteIfPresent()
+        }
+    }
+
+    private func applyLaunchRouteIfPresent() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "--route"), idx + 1 < args.count else { return }
+        switch args[idx + 1] {
+        case "catalog":
+            store.selectedTab = .catalog
+        case "scan":
+            store.selectedTab = .scan
+        case "settings":
+            store.selectedTab = .settings
+        case "studio-2d", "studio-3d", "optimize", "compare", "compare-split":
+            store.selectedTab = .studio
+            if let loft = store.savedRooms.first(where: { $0.id == RoomSpecimenLibrary.sunlitStudioLoft.id }) {
+                store.selectRoom(loft)
+            }
+        case "empty-room":
+            store.selectedTab = .studio
+            store.createRoom(name: "Empty Loft", width: 4.5, length: 3.8, height: 2.6)
+        case "crowded-room":
+            store.selectedTab = .studio
+            store.selectRoom(RoomSpecimenLibrary.tinyHomeMicroSuite)
+        default:
+            store.selectedTab = .studio
         }
     }
 }

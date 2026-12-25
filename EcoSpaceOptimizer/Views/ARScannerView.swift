@@ -160,7 +160,7 @@ struct ARScannerView: View {
                 // On-device Vision verification using rendered room snapshot
                 VStack(alignment: .leading, spacing: 10) {
                     SectionHeaderLabel(title: "On-Device Vision Check")
-                    Text("Run `VNClassifyImageRequest` locally against the active room preview.")
+                    Text("Run on-device Vision classification against the active room preview.")
                         .font(.caption)
                         .foregroundStyle(AppTheme.inkSecondary)
                     Button {
@@ -246,22 +246,26 @@ struct ARScannerView: View {
                 } label: {
                     Label("Custom Size", systemImage: "ruler")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.sage)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 44)
+                        .background(AppTheme.sageSoft, in: Capsule())
+                        .overlay(Capsule().stroke(AppTheme.sage.opacity(0.45), lineWidth: 1))
                 }
-                .buttonStyle(.bordered)
-                .tint(AppTheme.sage)
+                .buttonStyle(.plain)
 
                 Button {
                     showingImporter = true
                 } label: {
                     Label("Import JSON", systemImage: "square.and.arrow.down")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.sage)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 44)
+                        .background(AppTheme.sageSoft, in: Capsule())
+                        .overlay(Capsule().stroke(AppTheme.sage.opacity(0.45), lineWidth: 1))
                 }
-                .buttonStyle(.bordered)
-                .tint(AppTheme.sage)
+                .buttonStyle(.plain)
             }
         }
     }

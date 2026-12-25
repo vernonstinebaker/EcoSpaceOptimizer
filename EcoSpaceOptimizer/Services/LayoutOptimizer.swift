@@ -131,8 +131,8 @@ nonisolated struct LayoutOptimizerEngine: Sendable {
                     item.position = snapshot.clampedPosition(for: item, proposed: SIMD3(targetX, 0, item.position.z))
                 } else if item.furnitureItem.category == .seating {
                     item.rotation = 0
-                    let targetX = dims.width * 0.5
-                    let targetZ = dims.length * 0.28
+                    let targetX = dims.width * 0.54
+                    let targetZ = dims.length * 0.58
                     item.position = snapshot.clampedPosition(for: item, proposed: SIMD3(targetX, 0, targetZ))
                 }
 

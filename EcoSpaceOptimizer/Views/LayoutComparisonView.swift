@@ -10,15 +10,23 @@ import SwiftUI
 
 struct LayoutComparisonView: View {
     let proposal: OptimizationProposal
+    var initialMode: CompareMode = .after
     var onApplied: (() -> Void)?
 
     @Environment(RoomStudioStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var mode: CompareMode = .after
+    @State private var mode: CompareMode
     @State private var hapticApply = 0
     @State private var saved = false
+
+    init(proposal: OptimizationProposal, initialMode: CompareMode = .after, onApplied: (() -> Void)? = nil) {
+        self.proposal = proposal
+        self.initialMode = initialMode
+        self.onApplied = onApplied
+        self.mode = initialMode
+    }
 
     enum CompareMode: String, CaseIterable, Identifiable {
         case before = "Before"
@@ -72,7 +80,8 @@ struct LayoutComparisonView: View {
                                         analysis: proposal.beforeAnalysis,
                                         unit: store.unit,
                                         selectedItemID: nil,
-                                        interactive: false
+                                        interactive: false,
+                                        showDimensions: false
                                     )
                                     .frame(height: 220)
                                 }
@@ -85,7 +94,8 @@ struct LayoutComparisonView: View {
                                         analysis: proposal.afterAnalysis,
                                         unit: store.unit,
                                         selectedItemID: nil,
-                                        interactive: false
+                                        interactive: false,
+                                        showDimensions: false
                                     )
                                     .frame(height: 220)
                                 }
@@ -169,7 +179,7 @@ struct LayoutComparisonView: View {
                                 .frame(minHeight: 50)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(AppTheme.sage)
+                        .tint(AppTheme.sageButtonFill)
                         .sensoryFeedback(.success, trigger: hapticApply)
 
                         Button {

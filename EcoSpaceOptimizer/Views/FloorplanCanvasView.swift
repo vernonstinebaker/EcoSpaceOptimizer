@@ -15,6 +15,7 @@ struct FloorplanCanvasView: View {
     let unit: MeasurementUnit
     let selectedItemID: UUID?
     let interactive: Bool
+    var showDimensions: Bool = true
     var onSelect: ((UUID?) -> Void)?
     var onDragStart: (() -> Void)?
     var onDragMove: ((UUID, SIMD3<Double>) -> Void)?
@@ -34,15 +35,15 @@ struct FloorplanCanvasView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let margin: CGFloat = 34
-            let availableW = max(80, geo.size.width - margin * 2)
-            let availableH = max(80, geo.size.height - margin * 2)
+            let margin: CGFloat = showDimensions ? 34 : 16
+            let availableW = max(60, geo.size.width - margin * 2)
+            let availableH = max(60, geo.size.height - margin * 2)
             let scale = min(availableW / CGFloat(max(0.5, snapshot.dimensions.width)),
                             availableH / CGFloat(max(0.5, snapshot.dimensions.length)))
             let roomW = CGFloat(snapshot.dimensions.width) * scale
             let roomL = CGFloat(snapshot.dimensions.length) * scale
             let originX = (geo.size.width - roomW) / 2.0
-            let originY = (geo.size.height - roomL) / 2.0
+            let originY = (geo.size.height - roomL) / 2.0 - (showDimensions ? 6 : 0)
             let roomOrigin = CGPoint(x: originX, y: originY)
 
             ZStack(alignment: .topLeading) {
@@ -97,16 +98,22 @@ struct FloorplanCanvasView: View {
                         drawFeature(feature, context: &context, origin: roomOrigin, scale: scale, roomW: roomW, roomL: roomL)
                     }
 
-                    // 5. Outer dimension labels
-                    let widthText = Text(unit.formatLength(snapshot.dimensions.width))
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(AppTheme.inkSecondary)
-                    context.draw(widthText, at: CGPoint(x: originX + roomW / 2, y: originY - 14), anchor: .center)
+                    // 5. Outer dimension labels (width on top, length rotated vertically on left)
+                    if showDimensions {
+                        let widthText = Text(unit.formatLength(snapshot.dimensions.width))
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(AppTheme.inkSecondary)
+                        context.draw(widthText, at: CGPoint(x: originX + roomW / 2, y: originY - 14), anchor: .center)
 
-                    let lengthText = Text(unit.formatLength(snapshot.dimensions.length))
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(AppTheme.inkSecondary)
-                    context.draw(lengthText, at: CGPoint(x: originX + roomW / 2, y: originY + roomL + 15), anchor: .center)
+                        context.drawLayer { layer in
+                            layer.translateBy(x: originX - 14, y: originY + roomL / 2)
+                            layer.rotate(by: .degrees(-90))
+                            let lengthText = Text(unit.formatLength(snapshot.dimensions.length))
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(AppTheme.inkSecondary)
+                            layer.draw(lengthText, at: .zero, anchor: .center)
+                        }
+                    }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -165,7 +172,27 @@ struct FloorplanCanvasView: View {
                         }
                     }
                 }
+
+                // 7. Compact architectural feature legend
+                if showDimensions && !snapshot.roomFeatures.isEmpty {
+                    HStack(spacing: 12) {
+                        legendDot(color: AppTheme.daylight, label: "Window")
+                        legendDot(color: AppTheme.blueprint, label: "Door / Outlet")
+                        legendDot(color: AppTheme.terracotta, label: "Radiator")
+                    }
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(AppTheme.inkSecondary)
+                    .frame(maxWidth: .infinity)
+                    .position(x: geo.size.width / 2, y: geo.size.height - 13)
+                }
             }
+        }
+    }
+
+    private func legendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label)
         }
     }
 
@@ -305,7 +332,7 @@ private struct FurniturePlanNode: View {
                     Image(systemName: placement.isFixed ? "lock.fill" : placement.furnitureItem.category.iconName)
                         .font(.system(size: min(width, height) > 38 ? 11 : 9, weight: .semibold))
                         .foregroundStyle(isColliding || hasWarning ? AppTheme.terracotta : AppTheme.ink)
-                    if width >= 46 && height >= 28 {
+                    if width >= 40 && height >= 26 {
                         Text(shortName)
                             .font(.system(size: 8.5, weight: .semibold))
                             .foregroundStyle(AppTheme.ink)
