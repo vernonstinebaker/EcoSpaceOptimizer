@@ -1,4 +1,14 @@
-
 # Local signing file — machine-wide, symlinked here; never commit it
 Local.xcconfig
 **/Local.xcconfig
+
+# Xcode user data & build artifacts
+xcuserdata/
+**/xcuserdata/
+DerivedData/
+.build/
+*.moved-aside
+*.xcuserstate
+
+# macOS metadata
+.DS_Store

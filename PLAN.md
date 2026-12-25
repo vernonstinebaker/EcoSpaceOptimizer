@@ -1,220 +1,59 @@
-# Development Plan - EcoSpace Optimizer
+# Development Plan — EcoSpace Optimizer
 
-## Overview
-This plan provides a granular, trackable roadmap for developing EcoSpace Optimizer. Each task is designed to be self-contained and resumable, with clear deliverables and dependencies.
+Updated 2026-12-25 after full codebase audit. Replaces stale phase checkboxes from the initial 2025 prototype.
 
-## Definition of Done
+## Goal & Quality Bar
+Turn EcoSpace Optimizer into a focused, offline-first, Apple Design Award-caliber native Apple app: open a room (built-in specimen, custom dimensions, imported JSON/USDZ, or LiDAR scan on supported hardware), inspect it in 2D floorplan and 3D scene views, optimize furniture placement for flow/daylight/vibe, and compare real before/after layouts with accurate spatial metrics. Zero placeholders, zero dead buttons, zero compiler warnings under Swift 6.
 
-### Code Quality Standards
-- **Follow up-to-date Swift/SwiftUI standards (v6.2)** including Apple's Human Interface Guidelines (HIG) and SwiftUI best practices
-- **Apply SOLID design patterns** as appropriate (Single Responsibility, Open-Closed, Liskov Substitution, Interface Segregation, Dependency Inversion) and other modern design principles as suitable for our application
-- **Prefer small, concise files** over larger, multi-purpose files; follow the Single Responsibility Principle (SRP)
-- **Zero errors or warnings** - build the project after each step to ensure clean compilation
+## Phase 1: Docs, Project Hygiene & Modern Architecture
+- [~] Create `PROGRESS.md`, `DECISIONS.md`, `ISSUES.md`, `LICENSE.md` (MIT), clean up `AGENTS.md`
+- [ ] Verify `.gitignore` and `Config/Signing.xcconfig` / `Local.xcconfig` symlink hygiene
+- [ ] Upgrade `SWIFT_VERSION` to `6.0` and add conditional `Inject Git Version` build phase (`YYYY.M.D`, `YYYYMMDDNN`, `GitCommit`)
 
-### Testing Requirements
-- **Create and run unit tests** for each phase; tests should be complete and comprehensive
-- **All tests must pass** before considering a task complete
-- Use Swift Testing framework with `@Test` and descriptive assertions with `#expect()`
-- Cover edge cases, error conditions, and happy path scenarios
+## Phase 2: Design System & Visual Identity
+- [ ] Render 3 distinct visual explorations in `docs/design-explorations/` and commit to **Architectural Daylight** in `DESIGN.md`
+- [ ] Create custom 1024×1024 architectural/botanical app icon (`Assets.xcassets/AppIcon.appiconset/` + `docs/assets/AppIcon-1024.png`)
+- [ ] Set `AccentColor` to Forest Sage (`#2D6A4F` light / `#52B788` dark) and build `Theme/AppTheme.swift`
 
-### Development Workflow
-- **Mainline development** - work directly on main branch, no feature branches
-- **Clean build + passing tests** = commit-ready code
-- **Commit frequently** with descriptive messages following conventional commit format
-- **Push each commit** to origin immediately after committing
+## Phase 3: Complete Core Engine & App (TDD)
+### 3.1 Core Models, Spatial Analyzer, Optimizer Engine & Specimens
+- [ ] `Sendable` value-type `RoomSnapshot` models, eco ratings, rotation-aware footprints
+- [ ] Register all 4 SwiftData `@Model` classes locally with in-memory fallback
+- [ ] `SpatialAnalyzer`: collisions, 10 cm grid BFS walkway flow, window daylight cone, radiator clearance, eco CO₂/kWh/USD estimates, vibe scoring, human-readable findings
+- [ ] `LayoutOptimizerEngine`: fix convergence bug, remove main-actor sleeps, orientation snapping, strict clamping, fixed-item respect, 3 distinct proposals with real movement deltas
+- [ ] `RoomSpecimenLibrary`: 4 realistic built-in room specimens with real optimization opportunities
+- [ ] Swift Testing suite + mutation check
 
-### Task Completion Criteria
-- [ ] Code compiles without errors or warnings
-- [ ] Unit tests created and passing (if applicable)
-- [ ] Code follows AGENTS.md style guidelines
-- [ ] SOLID, SRP, and other modern design patterns should be applied appropriately
-- [ ] SwiftUI HIG compliance maintained
-- [ ] Functionality tested on target platforms
-- [ ] No TODO comments or placeholder code remaining
-- [ ] Documentation updated if public APIs changed
+### 3.2 Furniture Catalog, Persistence, JSON & USDZ Import/Export
+- [ ] 24+ eco-rated furniture items across all 7 categories (`FurnitureCatalog.json` + `@Observable` `FurnitureCatalog`)
+- [ ] Fix `FurniturePersistenceManager` favorites, recently viewed, and custom item CRUD with injectable `ModelContainer`
+- [ ] `RoomSerializer`: strict validated JSON encode/decode
+- [ ] `USDZRoomExporter`: real ModelIO `.usdz` archive generation verified by magic bytes
+- [ ] Swift Testing suite
 
-## Phase 1: Foundation and Prototyping (Weeks 1-4)
-**Progress: [20/20] tasks completed**
+### 3.3 Signature Moment UI — Studio, Optimizer & Before/After Comparison
+- [ ] `@Observable @MainActor` `RoomStudioStore` with undo/redo, SwiftData persistence, Metric/Imperial toggle
+- [ ] `StudioView` with interactive `FloorplanCanvasView` (drag, rotate, lock, delete, daylight cones, walkway indicators) and `Room3DSceneView` (SceneKit orbit/zoom/lighting)
+- [ ] Live spatial telemetry strip + vibe chips + Optimize CTA
+- [ ] `OptimizationSheetView` + `LayoutComparisonView` (Before / After / Split animated comparison, real metric bars, change deltas, Apply, Save, Export USDZ/JSON)
 
-### 1.1 Project Setup & Architecture
-- [x] Create multiplatform Xcode project with iOS 17+, iPadOS 17+, macOS 14+ targets
-- [x] Configure ARKit/RealityKit entitlements and capabilities (camera usage description needed in Xcode project settings)
-- [x] Set up Core Data stack with CloudKit sync
-- [x] Create basic MVVM folder structure (Models, Views, ViewModels)
-- [x] Initialize Swift Package Manager dependencies (if any)
+### 3.4 Furniture Catalog, AR Scanner + Fallback, Settings/About & Tests
+- [ ] Upgrade `FurnitureBrowser` (search, categories, favorites, eco badge, Add to Room, + Custom Piece)
+- [ ] Upgrade `ARScannerView` & `ARScannerViewModel` (`@Observable`), lazy camera permission prompt, clean Simulator / non-LiDAR / permission-denied fallback, real `captureMesh()` room export, Vision photo detection test
+- [ ] Build `SettingsView` (profile, units, saved rooms/suggestions, `AppVersionInfo`, privacy, MIT license)
+- [ ] Wire 4-tab `ContentView` (`Studio`, `Catalog`, `Scan`, `Settings`)
+- [ ] Fix & expand `EcoSpaceOptimizerTests` and `EcoSpaceOptimizerUITests`
 
-### 1.2 Basic AR Scanner Foundation
-- [x] Create ARScannerView with ARView container
-- [x] Implement ARWorldTrackingConfiguration with scene reconstruction
-- [x] Add camera permission handling and error states
-- [x] Create progress HUD overlay for scan feedback
-- [x] Add basic mesh capture and USDZ export functionality
+## Phase 4: Test, Fix & Polish (5 Full Rounds)
+- [ ] Clean build (zero warnings) + full test pass + `Info.plist` version stamp verification
+- [ ] Round 1: Launch & core flow screenshots and fixes
+- [ ] Round 2: Edge cases (empty room, crowded room, invalid import, Metric/Imperial, quit/relaunch, Dark Mode)
+- [ ] Round 3: Apple Designer critique (10 weakest visual/UX details fixed)
+- [ ] Round 4: First-time user, accessibility, Dynamic Type, Reduce Motion, console log audit
+- [ ] Round 5: Final clean build, tests, curated `docs/screenshots/`, Simulator shutdown
+- [ ] Write `NEEDS_HUMAN.md` and rewrite `README.md`
 
-### 1.3 3D Model Viewer
-- [x] Build ModelViewer SwiftUI view with RealityView
-- [x] Implement gesture recognizers (rotation, pinch, pan)
-- [x] Add model loading from USDZ files
-- [x] Create basic lighting and camera controls
-- [x] Add model info display (file size, dimensions)
-
-### 1.4 Core ML Object Detection
-- [x] Train basic furniture detection model using Create ML
-- [x] Integrate Vision framework for VNRecognizeObjectsRequest
-- [x] Create FurnitureDetectionService class
-- [x] Add detected object overlays in AR view
-- [x] Implement confidence threshold filtering
-
-## Phase 2: Core Optimization Engine (Weeks 5-8)
-**Progress: [15/20] tasks completed**
-
-### 2.1 Layout Optimization Algorithm
-- [x] Create RoomLayout model with furniture positions
-- [x] Implement basic force-directed layout algorithm
-- [x] Add pathfinding for walkway optimization
-- [x] Create LayoutOptimizer service class
-- [x] Add vibe-based weighting system
-
-### 2.2 Furniture Catalog
-- [x] Design FurnitureItem model with dimensions and properties
-- [x] Create JSON-based catalog data structure
-- [x] Build FurnitureBrowser SwiftUI view
-- [x] Add search and filtering capabilities
-- [x] Implement catalog persistence
-
-### 2.3 AR Furniture Placement
-- [x] Extend ARView for furniture placement mode
-- [x] Implement raycasting for surface detection
-- [x] Add Entity attachment and physics bodies
-- [x] Create drag-and-drop interaction system
-- [x] Add collision detection and snapping
-
-### 2.4 Layout Suggestions UI
-- [x] Build SuggestionsList view with layout previews
-- [x] Create LayoutSuggestion model with before/after states
-- [x] Add suggestion comparison interface
-- [ ] Implement suggestion saving and loading
-- [ ] Add export functionality for suggestions
-
-## Phase 3: Eco-Audit Integration (Weeks 9-12)
-**Progress: [0/20] tasks completed**
-
-### 3.1 Energy Analysis Engine
-- [ ] Create EnergyAnalyzer service with Core ML model
-- [ ] Implement window/light analysis algorithms
-- [ ] Add room scoring system (1-100 eco-vibe score)
-- [ ] Create energy simulation based on layout
-- [ ] Add carbon footprint calculations
-
-### 3.2 Utility Bill Processing
-- [ ] Build DocumentPicker integration for PDF/image upload
-- [ ] Implement Vision OCR for bill text extraction
-- [ ] Create BillParser service with data validation
-- [ ] Add bill trend analysis and visualization
-- [ ] Integrate with energy scoring system
-
-### 3.3 Recommendations System
-- [ ] Create Recommendation model with action items
-- [ ] Build recommendations UI with expandable cards
-- [ ] Link recommendations to specific layout changes
-- [ ] Add AR visualization for recommendation previews
-- [ ] Implement recommendation tracking and completion
-
-### 3.4 Sunlight Simulation
-- [ ] Integrate CLLocation for device orientation
-- [ ] Create solar path calculation algorithms
-- [ ] Add time-based lighting simulation
-- [ ] Implement particle effects for light rays
-- [ ] Add sunlight optimization suggestions
-
-## Phase 4: Community & Polish (Weeks 13-16)
-**Progress: [0/10] tasks completed**
-
-### 4.1 Advanced Analytics
-- [ ] Create progress tracking with TimelineView
-- [ ] Add change detection for before/after comparisons
-- [ ] Implement ROI calculations for improvements
-- [ ] Build customizable analytics dashboard
-- [ ] Add export functionality for reports
-
-### 4.2 Testing & Deployment
-- [ ] Create UI test automation
-- [ ] Perform accessibility audits
-- [ ] Optimize app size and performance
-- [ ] Prepare App Store submission materials
-
-## Phase 5: Optional items
-**Progress: [0/30] tasks completed**
-
-### 5.1 Home Templates 
-- [ ] Create pre-built layout templates
-- [ ] Add template customization options
-- [ ] Implement vertical storage optimization
-- [ ] Add template preview in AR
-- [ ] Create template management interface
-
-### 5.2 User Profile & Onboarding 
-- [ ] Create UserProfile model with Codable conformance
-- [ ] Build onboarding quiz SwiftUI views (space size, vibe preferences, goals)
-- [ ] Implement UserDefaults/Core Data persistence for profile
-- [ ] Add profile editing view with form validation
-- [ ] Create @AppStorage property wrapper extensions
-
-### 5.3 Sharing & Collaboration
-- [ ] Implement CloudKit sharing for 3D models
-- [ ] Add ShareSheet integration for exports
-- [ ] Create iMessage extension for AR previews
-- [ ] Build community gallery with anonymous uploads
-- [ ] Add real-time collaboration features
-
-### 5.4 Gamification Layer
-- [ ] Create PointsSystem with badge definitions
-- [ ] Add daily challenges and streak tracking
-- [ ] Implement photo check-in verification
-- [ ] Build achievements UI with animations
-- [ ] Add NotificationCenter integration for reminders
-
-### 5.5 Premium Features
-- [ ] Integrate StoreKit for in-app purchases
-- [ ] Create premium feature gating
-- [ ] Add advanced eco-reports
-- [ ] Implement design marketplace
-- [ ] Add subscription management
-
-### 5.6 UX Polish & Accessibility
-- [ ] Add haptic feedback throughout the app
-- [ ] Implement VoiceOver support for all views
-- [ ] Add dynamic type and color-blind modes
-- [ ] Optimize for reduced motion preferences
-- [ ] Add offline mode with local caching
-
-## Development Guidelines
-
-### Task Management
-- Each task should be completable in 1-2 hours
-- Tasks are designed to be independent where possible
-- Mark tasks complete only when fully functional
-- Test each task on simulator and device before marking complete
-
-### Code Quality
-- Follow AGENTS.md style guidelines
-- Write unit tests for all new functionality
-- Use SwiftUI previews for UI development
-- Document complex algorithms and models
-
-### Version Control
-- **Mainline development** - work directly on main branch, no feature branches
-- Commit frequently with descriptive messages following conventional commit format
-- Push each commit to origin immediately after committing
-- Tag releases at phase completion
-
-### Testing Strategy
-- Unit tests for business logic and algorithms
-- UI tests for critical user flows
-- Manual testing on multiple device types
-- Beta testing via TestFlight for each phase
-
-## Dependencies & Prerequisites
-- Xcode 16+
-- iOS 17+ / iPadOS 17+ / macOS 14+
-- LiDAR-capable device for AR features
-- Apple Developer Program membership
+## Phase 5: Publish
+- [ ] Push `main` to Gitea (`origin`)
+- [ ] Create public GitHub repo `vernonstinebaker/EcoSpaceOptimizer`, configure/verify Gitea push mirror (or document PAT step in `NEEDS_HUMAN.md`)
+- [ ] Update `~/Programming/Websites/portfolio` (`index.html`, `projects/ecospaceoptimizer.html`, card SVG, screenshots + thumbnails, stats config/data, targeted `PLAN.md` update) and push `master`
