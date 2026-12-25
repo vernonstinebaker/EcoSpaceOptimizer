@@ -6,7 +6,9 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import EcoSpaceOptimizer
 
 @Suite("ViewModels & Studio Store")
@@ -95,5 +97,24 @@ struct EcoSpaceOptimizerTests {
         #expect(MeasurementUnit.metric.formatLength(4.2) == "4.20 m")
         #expect(MeasurementUnit.imperial.formatClearance(0.9).contains("in"))
         #expect(MeasurementUnit.metric.formatArea(20.0) == "20.0 m²")
+    }
+
+    @Test func `AppTheme dynamic colors resolve safely off the main thread`() async {
+        let resolvedOffMain = await Task.detached(priority: .userInitiated) {
+            let lightTraits = UITraitCollection(userInterfaceStyle: .light)
+            let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
+            let colors: [UIColor] = [
+                UIColor(AppTheme.canvas),
+                UIColor(AppTheme.floorplanPaper),
+                UIColor(AppTheme.sage),
+                UIColor(AppTheme.terracotta)
+            ]
+            for color in colors {
+                _ = color.resolvedColor(with: lightTraits)
+                _ = color.resolvedColor(with: darkTraits)
+            }
+            return true
+        }.value
+        #expect(resolvedOffMain)
     }
 }

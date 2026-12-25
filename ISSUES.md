@@ -41,3 +41,6 @@ Issues found and resolved across baseline audit and 5 Simulator verification rou
 
 ## Round 5 — Final Portrait Screenshot Verification (2026-12-25)
 - Noticed `EcoSpaceOptimizerUITestsLaunchTests` rotated Simulator to landscape; erased/rebooted `iPhone 17` cleanly to capture crisp portrait screenshots in `docs/screenshots/`.
+
+## Device Testing (`vdsiPhone`, 2026-12-25)
+- **ISSUE-401 [Critical] [Resolved]**: Switching **After → Before** in `LayoutComparisonView` crashed on `vdsiPhone` (`EcoSpaceOptimizer-2026-12-25-193650.ips`) with `SIGTRAP` / `_swift_task_checkIsolatedSwift` inside `AppTheme.adaptiveColor(light:dark:)` closure. Under `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, `AppTheme.adaptiveColor`'s `UIColor { traits in ... }` closure inherited a runtime main-queue assertion, which tripped when SwiftUI/AttributeGraph resolved dynamic colors off the main thread during animation. Fixed by marking `AppTheme` and `adaptiveColor` `nonisolated`, plus added an off-main-thread `Task.detached` regression test in `EcoSpaceOptimizerTests`.

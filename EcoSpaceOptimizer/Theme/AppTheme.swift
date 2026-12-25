@@ -10,7 +10,7 @@ import SwiftUI
 import UIKit
 #endif
 
-enum AppTheme {
+nonisolated enum AppTheme {
     // MARK: - Semantic Adaptive Colors
 
     static let canvas = adaptiveColor(light: (0.969, 0.957, 0.933), dark: (0.078, 0.086, 0.094))
@@ -65,7 +65,7 @@ enum AppTheme {
 
     // MARK: - Helpers
 
-    private static func adaptiveColor(
+    nonisolated private static func adaptiveColor(
         light: (Double, Double, Double),
         dark: (Double, Double, Double)
     ) -> Color {
