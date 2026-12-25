@@ -2,7 +2,7 @@
 //  ErrorView.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  Clean error presentation card adhering to the Architectural Daylight theme.
 //
 
 import SwiftUI
@@ -12,51 +12,37 @@ struct ErrorView: View {
     let retryAction: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.largeTitle)
-                .foregroundColor(.red)
+                .foregroundStyle(AppTheme.terracotta)
 
-            Text("AR Error")
+            Text("Something Went Wrong")
                 .font(.headline)
-                .foregroundColor(.white)
+                .foregroundStyle(AppTheme.ink)
 
-            Text(error.errorDescription ?? "An unknown error occurred")
-                .font(.body)
-                .foregroundColor(.white.opacity(0.9))
+            Text(error.errorDescription ?? "An unknown error occurred.")
+                .font(.subheadline)
+                .foregroundStyle(AppTheme.inkSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal)
 
             if let suggestion = error.recoverySuggestion {
                 Text(suggestion)
                     .font(.caption)
-                    .foregroundColor(.white.opacity(0.7))
+                    .foregroundStyle(AppTheme.inkSecondary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal)
             }
 
-            Button(action: retryAction) {
-                Text("Try Again")
-                    .fontWeight(.semibold)
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(Color.blue)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-            }
+            Button("Try Again", action: retryAction)
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.sage)
         }
-        .padding()
-        .background(Color.black.opacity(0.8))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .padding(.horizontal, 20)
-    }
-}
-
-#Preview {
-    ZStack {
-        Color.gray.opacity(0.3)
-        ErrorView(error: ARScannerViewModel.AROnboardingError.cameraPermissionDenied) {
-            print("Retry tapped")
-        }
+        .padding(20)
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous)
+                .stroke(AppTheme.rule, lineWidth: 1)
+        )
+        .padding(.horizontal, 24)
     }
 }

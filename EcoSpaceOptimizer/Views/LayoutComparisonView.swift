@@ -2,350 +2,232 @@
 //  LayoutComparisonView.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  Real Before / After / Split layout comparison backed by actual
+//  RoomSnapshot geometry and SpatialAnalyzer scores.
 //
 
 import SwiftUI
-import RealityKit
 
 struct LayoutComparisonView: View {
-    let suggestion: LayoutSuggestion
+    let proposal: OptimizationProposal
+    var onApplied: (() -> Void)?
+
+    @Environment(RoomStudioStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    
-    @State private var beforeLayout: RoomLayout?
-    @State private var afterLayout: RoomLayout?
-    
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var mode: CompareMode = .after
+    @State private var hapticApply = 0
+    @State private var saved = false
+
+    enum CompareMode: String, CaseIterable, Identifiable {
+        case before = "Before"
+        case after = "After"
+        case split = "Split"
+        var id: String { rawValue }
+    }
+
     var body: some View {
         NavigationStack {
-            ZStack {
-                if let before = beforeLayout, let after = afterLayout {
-                    comparisonView(before: before, after: after)
-                } else {
-                    ProgressView("Loading layouts...")
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+                    // Header summary
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(proposal.title)
+                                .font(.title3.bold())
+                                .foregroundStyle(AppTheme.ink)
+                            Text(proposal.subtitle)
+                                .font(.subheadline)
+                                .foregroundStyle(AppTheme.inkSecondary)
+                        }
+                        Spacer()
+                        let delta = Int(proposal.overallDelta.rounded())
+                        Text(delta >= 0 ? "+\(delta)" : "\(delta)")
+                            .font(.title3.bold().monospacedDigit())
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(proposal.overallDelta >= 0 ? AppTheme.sageSoft : AppTheme.terracottaSoft, in: Capsule())
+                            .foregroundStyle(proposal.overallDelta >= 0 ? AppTheme.sage : AppTheme.terracotta)
+                    }
+
+                    // Before / After / Split switch
+                    Picker("Comparison mode", selection: $mode) {
+                        ForEach(CompareMode.allCases) { item in
+                            Text(item.rawValue).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    // Floorplan preview
+                    Group {
+                        if mode == .split {
+                            HStack(spacing: 10) {
+                                VStack(spacing: 4) {
+                                    Text("BEFORE · \(Int(proposal.beforeAnalysis.overallScore.rounded()))")
+                                        .font(.caption2.bold().monospacedDigit())
+                                        .foregroundStyle(AppTheme.inkSecondary)
+                                    FloorplanCanvasView(
+                                        snapshot: proposal.beforeSnapshot,
+                                        analysis: proposal.beforeAnalysis,
+                                        unit: store.unit,
+                                        selectedItemID: nil,
+                                        interactive: false
+                                    )
+                                    .frame(height: 220)
+                                }
+                                VStack(spacing: 4) {
+                                    Text("AFTER · \(Int(proposal.afterAnalysis.overallScore.rounded()))")
+                                        .font(.caption2.bold().monospacedDigit())
+                                        .foregroundStyle(AppTheme.sage)
+                                    FloorplanCanvasView(
+                                        snapshot: proposal.afterSnapshot,
+                                        analysis: proposal.afterAnalysis,
+                                        unit: store.unit,
+                                        selectedItemID: nil,
+                                        interactive: false
+                                    )
+                                    .frame(height: 220)
+                                }
+                            }
+                        } else {
+                            FloorplanCanvasView(
+                                snapshot: mode == .before ? proposal.beforeSnapshot : proposal.afterSnapshot,
+                                analysis: mode == .before ? proposal.beforeAnalysis : proposal.afterAnalysis,
+                                unit: store.unit,
+                                selectedItemID: nil,
+                                interactive: false
+                            )
+                            .frame(height: 270)
+                        }
+                    }
+                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: mode)
+
+                    // Metric comparison bars
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeaderLabel(title: "Real Spatial Metrics")
+                        MetricDeltaRow(label: "Overall Score", before: proposal.beforeAnalysis.overallScore, after: proposal.afterAnalysis.overallScore)
+                        MetricDeltaRow(label: "Walkway Flow", before: proposal.beforeAnalysis.walkwayScore, after: proposal.afterAnalysis.walkwayScore)
+                        MetricDeltaRow(label: "Daylight & Eco", before: proposal.beforeAnalysis.daylightScore, after: proposal.afterAnalysis.daylightScore)
+                        MetricDeltaRow(label: "Vibe Alignment", before: proposal.beforeAnalysis.vibeScore, after: proposal.afterAnalysis.vibeScore)
+                        HStack {
+                            Text("Est. annual savings")
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.inkSecondary)
+                            Spacer()
+                            Text("\(Int(proposal.afterAnalysis.estimatedAnnualKWhSavings.rounded())) kWh · \(Int(proposal.afterAnalysis.estimatedAnnualCO2SavingsKg.rounded())) kg CO₂ · $\(Int(proposal.afterAnalysis.estimatedAnnualUSDSavings.rounded()))")
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(AppTheme.sage)
+                        }
+                        .padding(.top, 2)
+                    }
+                    .padding(14)
+                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous).stroke(AppTheme.rule, lineWidth: 1))
+
+                    // Movement list
+                    if !proposal.changes.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            SectionHeaderLabel(title: "Changes (\(proposal.changes.count))")
+                            ForEach(proposal.changes) { delta in
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(delta.itemName)
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(AppTheme.ink)
+                                        Text(delta.reason)
+                                            .font(.caption)
+                                            .foregroundStyle(AppTheme.inkSecondary)
+                                    }
+                                    Spacer()
+                                    Text(store.unit.formatLength(delta.distanceMeters))
+                                        .font(.caption.bold().monospacedDigit())
+                                        .foregroundStyle(AppTheme.sage)
+                                }
+                                .padding(.vertical, 4)
+                                if delta.id != proposal.changes.last?.id {
+                                    Divider()
+                                }
+                            }
+                        }
+                        .padding(14)
+                        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous).stroke(AppTheme.rule, lineWidth: 1))
+                    }
+
+                    // Actions
+                    VStack(spacing: 10) {
+                        Button {
+                            store.applyProposal(proposal)
+                            hapticApply += 1
+                            dismiss()
+                            onApplied?()
+                        } label: {
+                            Label("Apply This Layout", systemImage: "checkmark.circle.fill")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: 50)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.sage)
+                        .sensoryFeedback(.success, trigger: hapticApply)
+
+                        Button {
+                            store.saveProposal(proposal)
+                            saved = true
+                        } label: {
+                            Label(saved ? "Saved to History" : "Save Proposal", systemImage: saved ? "bookmark.fill" : "bookmark")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: 46)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(AppTheme.sage)
+                        .disabled(saved)
+                    }
                 }
+                .padding(AppTheme.Spacing.lg)
             }
-            .navigationTitle("Layout Comparison")
+            .background(AppTheme.canvas)
+            .navigationTitle("Compare Layouts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
                 }
             }
-            .onAppear {
-                generateSampleLayouts()
-            }
-        }
-    }
-    
-    private func comparisonView(before: RoomLayout, after: RoomLayout) -> some View {
-        VStack(spacing: 0) {
-            // Header
-            VStack(spacing: 8) {
-                Text(suggestion.title)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                
-                Text("Improvement: +\(Int(suggestion.improvementPercentage))%")
-                    .font(.title3)
-                    .foregroundColor(.green)
-            }
-            .padding()
-            
-            // Side-by-side comparison
-            HStack(spacing: 0) {
-                // Before layout
-                VStack {
-                    Text("Current Layout")
-                        .font(.headline)
-                        .foregroundColor(.red)
-                        .padding(.vertical, 8)
-                    
-                    LayoutPreview(layout: before)
-                        .frame(maxWidth: .infinity)
-                    
-                    Text("Space Efficiency: \(Int(before.vibeScore))%")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-                
-                Divider()
-                
-                // After layout
-                VStack {
-                    Text("Optimized Layout")
-                        .font(.headline)
-                        .foregroundColor(.green)
-                        .padding(.vertical, 8)
-                    
-                    LayoutPreview(layout: after)
-                        .frame(maxWidth: .infinity)
-                    
-                    Text("Space Efficiency: \(Int(after.vibeScore))%")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            
-            // Metrics comparison
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Key Improvements")
-                    .font(.headline)
-                    .padding(.horizontal)
-                
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 16) {
-                        MetricComparisonCard(
-                            title: "Space Efficiency",
-                            before: 65.0,
-                            after: suggestion.improvementMetrics.spaceEfficiency,
-                            icon: "square.grid.3x3"
-                        )
-                        MetricComparisonCard(
-                            title: "Walkway Flow",
-                            before: 60.0,
-                            after: suggestion.improvementMetrics.walkwayOptimization,
-                            icon: "figure.walk"
-                        )
-                        MetricComparisonCard(
-                            title: "Vibe Alignment",
-                            before: 55.0,
-                            after: suggestion.improvementMetrics.vibeAlignment,
-                            icon: "heart.fill"
-                        )
-                        MetricComparisonCard(
-                            title: "Energy Efficiency",
-                            before: 50.0,
-                            after: suggestion.improvementMetrics.energyEfficiency,
-                            icon: "bolt.fill"
-                        )
-                    }
-                    .padding(.horizontal)
-                }
-            }
-            .padding(.vertical)
-            
-            // Action buttons
-            VStack(spacing: 12) {
-                Button(action: {}) {
-                    Text("Apply This Layout")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.blue)
-                        .foregroundColor(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                
-                Button(action: {}) {
-                    Text("View in Full AR")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.secondary.opacity(0.1))
-                        .foregroundColor(.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-            }
-            .padding()
-        }
-    }
-    
-    private func generateSampleLayouts() {
-        // Create sample furniture items
-        let sofa = FurnitureItem(
-            name: "Sofa",
-            category: .seating,
-            dimensions: FurnitureDimensions(width: 2.0, length: 0.8, height: 0.8)
-        )
-        let coffeeTable = FurnitureItem(
-            name: "Coffee Table",
-            category: .tables,
-            dimensions: FurnitureDimensions(width: 1.2, length: 0.6, height: 0.4)
-        )
-        let tvStand = FurnitureItem(
-            name: "TV Stand",
-            category: .storage,
-            dimensions: FurnitureDimensions(width: 1.5, length: 0.4, height: 0.5)
-        )
-        
-        // Before layout - suboptimal placement
-        let beforePlacements = [
-            FurniturePlacement(furnitureItem: sofa, position: SIMD3<Double>(1.0, 0.0, 1.5), rotation: 0.0),
-            FurniturePlacement(furnitureItem: coffeeTable, position: SIMD3<Double>(1.0, 0.0, 0.5), rotation: 0.0),
-            FurniturePlacement(furnitureItem: tvStand, position: SIMD3<Double>(0.0, 0.0, 0.0), rotation: 0.0)
-        ]
-        
-        let beforeLayout = RoomLayout(
-            name: "Current Layout",
-            roomDimensions: RoomDimensions(width: 4.0, length: 4.0, height: 2.5),
-            furnitureItems: beforePlacements,
-            vibeScore: 65.0
-        )
-        
-        // After layout - optimized placement
-        let afterPlacements = [
-            FurniturePlacement(furnitureItem: sofa, position: SIMD3<Double>(1.5, 0.0, 2.5), rotation: .pi/4),
-            FurniturePlacement(furnitureItem: coffeeTable, position: SIMD3<Double>(1.5, 0.0, 1.5), rotation: .pi/4),
-            FurniturePlacement(furnitureItem: tvStand, position: SIMD3<Double>(0.5, 0.0, 0.2), rotation: 0.0)
-        ]
-        
-        let afterLayout = RoomLayout(
-            name: "Optimized Layout",
-            roomDimensions: RoomDimensions(width: 4.0, length: 4.0, height: 2.5),
-            furnitureItems: afterPlacements,
-            vibeScore: 85.0
-        )
-        
-        self.beforeLayout = beforeLayout
-        self.afterLayout = afterLayout
-    }
-}
-
-struct LayoutPreview: View {
-    let layout: RoomLayout
-    
-    var body: some View {
-        RealityView { content in
-            // Create room floor
-            let floor = ModelEntity(mesh: .generatePlane(width: Float(layout.roomDimensions.width), depth: Float(layout.roomDimensions.length)))
-            floor.model?.materials = [SimpleMaterial(color: .gray.withAlphaComponent(0.3), isMetallic: false)]
-            content.add(floor)
-            
-            // Add furniture entities
-            for placement in layout.furnitureItems {
-                let entity = createFurnitureEntity(for: placement)
-                content.add(entity)
-            }
-            
-            // Add lighting
-            let light = DirectionalLight()
-            light.light.intensity = 1000
-            light.position = SIMD3<Float>(0, 2, 2)
-            light.look(at: SIMD3<Float>(0, 0, 0), from: light.position, relativeTo: nil)
-            content.add(light)
-            
-            // Set camera
-            let camera = PerspectiveCamera()
-            camera.position = SIMD3<Float>(2, 3, 3)
-            camera.look(at: SIMD3<Float>(0, 0, 0), from: camera.position, relativeTo: nil)
-            content.add(camera)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
-        )
-    }
-    
-    private func createFurnitureEntity(for placement: FurniturePlacement) -> ModelEntity {
-        let dimensions = placement.furnitureItem.dimensions
-        
-        // Create a simple box for now (will be replaced with actual 3D models later)
-        let mesh = MeshResource.generateBox(
-            width: Float(dimensions.width),
-            height: Float(dimensions.height),
-            depth: Float(dimensions.length)
-        )
-        
-        let material = SimpleMaterial(color: getColorForCategory(placement.furnitureItem.category), isMetallic: false)
-        let entity = ModelEntity(mesh: mesh, materials: [material])
-        
-        // Position and rotate
-        entity.position = SIMD3<Float>(placement.position)
-        entity.orientation = simd_quatf(angle: Float(placement.rotation), axis: SIMD3<Float>(0, 1, 0))
-        
-        return entity
-    }
-    
-    private func getColorForCategory(_ category: FurnitureCategory) -> UIColor {
-        switch category {
-        case .seating: return .systemBlue
-        case .tables: return .systemGreen
-        case .storage: return .systemOrange
-        case .lighting: return .systemYellow
-        case .decor: return .systemPurple
-        case .appliances: return .systemRed
-        case .bedding: return .systemPink
         }
     }
 }
 
-struct MetricComparisonCard: View {
-    let title: String
+private struct MetricDeltaRow: View {
+    let label: String
     let before: Double
     let after: Double
-    let icon: String
-    
-    var improvement: Double {
-        after - before
-    }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: icon)
-                    .foregroundColor(.blue)
-                Spacer()
-                Text("+\(Int(improvement))")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.green)
-            }
-            
-            Text(title)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-            
-            HStack(alignment: .bottom, spacing: 8) {
-                VStack {
-                    Text("\(Int(before))%")
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.secondary)
-                    Text("Before")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                
-                Image(systemName: "arrow.right")
-                    .foregroundColor(.secondary)
-                
-                VStack {
-                    Text("\(Int(after))%")
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.green)
-                    Text("After")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-        }
-        .padding()
-        .background(Color.secondary.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .frame(width: 160)
-    }
-}
 
-#Preview {
-    let sampleSuggestion = LayoutSuggestion(
-        title: "Optimize Living Room Flow",
-        description: "Rearrange furniture to improve traffic flow",
-        beforeLayoutId: UUID(),
-        afterLayoutId: UUID(),
-        improvementMetrics: ImprovementMetrics(
-            spaceEfficiency: 85.0,
-            walkwayOptimization: 90.0,
-            vibeAlignment: 75.0,
-            energyEfficiency: 70.0,
-            costSavings: 25.0
-        )
-    )
-    
-    return LayoutComparisonView(suggestion: sampleSuggestion)
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(label)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(AppTheme.ink)
+                Spacer()
+                Text("\(Int(before.rounded())) → \(Int(after.rounded()))")
+                    .font(.caption.bold().monospacedDigit())
+                    .foregroundStyle(after >= before ? AppTheme.sage : AppTheme.terracotta)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(AppTheme.surfaceSubtle)
+                    Capsule()
+                        .fill(AppTheme.inkSecondary.opacity(0.28))
+                        .frame(width: max(4, geo.size.width * CGFloat(before / 100.0)))
+                    Capsule()
+                        .fill(after >= before ? AppTheme.sage : AppTheme.terracotta)
+                        .frame(width: max(4, geo.size.width * CGFloat(after / 100.0)))
+                }
+            }
+            .frame(height: 8)
+        }
+    }
 }

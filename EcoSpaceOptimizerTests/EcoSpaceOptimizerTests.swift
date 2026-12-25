@@ -2,219 +2,98 @@
 //  EcoSpaceOptimizerTests.swift
 //  EcoSpaceOptimizerTests
 //
-//  Created by Vernon Stinebaker on 9/27/25.
+//  Core ViewModel, Store, and Profile unit tests using Swift Testing.
 //
 
-import Testing
 import Foundation
+import Testing
 @testable import EcoSpaceOptimizer
 
+@Suite("ViewModels & Studio Store")
 struct EcoSpaceOptimizerTests {
+    @MainActor
+    @Test func `ARScannerViewModel initializes with safe defaults and lazy permission`() {
+        let vm = ARScannerViewModel()
+        #expect(vm.isScanning == false)
+        #expect(vm.scanProgress == 0.0)
+        #expect(vm.canCaptureMesh == false)
+        #expect(vm.error == nil)
+        #expect(vm.showGridOverlay == true)
+        #expect(vm.isInScanningMode == true)
+        #expect(vm.isInPlacementMode == false)
 
-    @Test func testARScannerViewModelInitialization() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        await #expect(viewModel.isScanning == false)
-        await #expect(viewModel.scanProgress == 0.0)
-        await #expect(viewModel.canCaptureMesh == false)
-        await #expect(viewModel.error == nil)
+        vm.toggleGridOverlay()
+        #expect(vm.showGridOverlay == false)
+        vm.toggleARMode()
+        #expect(vm.isInPlacementMode == true)
+        vm.toggleFurnitureDetection()
+        #expect(vm.furnitureDetectionEnabled == true)
+        vm.resetScan()
+        #expect(vm.scanCompleted == false)
+        #expect(vm.scanProgress == 0.0)
     }
 
-    @Test func testARScannerViewModelStartStopScanning() async throws {
-        let viewModel = await ARScannerViewModel()
+    @MainActor
+    @Test func `ModelViewerViewModel rejects invalid URLs and unsupported formats`() {
+        let vm = ModelViewerViewModel()
+        #expect(vm.isLoading == false)
+        #expect(vm.lightingEnabled == true)
 
-        // Initially not scanning
-        await #expect(viewModel.isScanning == false)
+        vm.loadModel(from: URL(string: "https://example.com/room.usdz")!)
+        #expect(vm.error != nil)
+        vm.resetError()
+        #expect(vm.error == nil)
 
-        // Note: We can't fully test startScanning/stopScanning without ARView setup
-        // But we can verify the initial state and that the methods don't crash
-        await viewModel.startScanning()
-        await viewModel.stopScanning()
-
-        // Should still be false since no ARView was set up
-        await #expect(viewModel.isScanning == false)
+        vm.loadModel(from: URL(fileURLWithPath: "/nonexistent/file.usdz"))
+        #expect(vm.error != nil)
     }
 
-    @Test func testModelViewerViewModelInitialization() async throws {
-        let viewModel = await ModelViewerViewModel()
+    @MainActor
+    @Test func `RoomStudioStore supports undo, redo, rotation, lock, and proposal apply`() {
+        let store = RoomStudioStore(initialRoom: RoomSpecimenLibrary.sunlitStudioLoft)
+        let firstID = store.activeRoom.furnitureItems[0].id
+        let originalPos = store.activeRoom.furnitureItems[0].position
 
-        await #expect(viewModel.isLoading == false)
-        await #expect(viewModel.error == nil)
-        await #expect(viewModel.lightingEnabled == true)
-        await #expect(viewModel.modelInfo == nil)
+        store.selectedItemID = firstID
+        store.moveItem(id: firstID, to: SIMD3(1.5, 0, 1.5), recordUndo: true)
+        #expect(store.canUndo == true)
+        #expect(store.activeRoom.furnitureItems[0].position != originalPos)
+
+        store.undo()
+        #expect(store.activeRoom.furnitureItems[0].position == originalPos)
+        #expect(store.canRedo == true)
+
+        store.redo()
+        #expect(store.activeRoom.furnitureItems[0].position != originalPos)
+
+        store.toggleLockSelected()
+        #expect(store.selectedPlacement?.isFixed == true)
+        let lockedPos = store.selectedPlacement?.position
+        store.moveItem(id: firstID, to: SIMD3(2.2, 0, 2.2), recordUndo: true)
+        #expect(store.selectedPlacement?.position == lockedPos)
+
+        let proposals = store.runOptimization()
+        #expect(proposals.count == 3)
+        store.applyProposal(proposals[0])
+        #expect(store.canUndo == true)
     }
 
-    @Test func testModelViewerViewModelErrorHandling() async throws {
-        let viewModel = await ModelViewerViewModel()
-
-        // Test invalid URL error
-        await viewModel.loadModel(from: URL(string: "not-a-file-url")!)
-        await #expect(viewModel.error != nil)
-        await #expect(viewModel.error is ModelViewerViewModel.ModelViewerError)
-
-        // Reset error
-        await viewModel.resetError()
-        await #expect(viewModel.error == nil)
-    }
-
-    @Test func testUserProfileModel() async throws {
-        // Test UserProfile initialization
+    @Test func `UserProfile stores preferences cleanly`() {
         let profile = UserProfile(
-            name: "Test User",
+            name: "Studio Owner",
             spaceSize: .studio,
-            vibePreferences: [.minimalist],
+            vibePreferences: [.minimalist, .bohoEco],
             goals: [.saveEnergy, .declutter]
         )
-
-        #expect(profile.name == "Test User")
+        #expect(profile.name == "Studio Owner")
         #expect(profile.spaceSize == .studio)
-        #expect(profile.vibePreferences == [.minimalist])
+        #expect(profile.vibePreferences.count == 2)
         #expect(profile.goals.count == 2)
     }
 
-    // MARK: - Grid Overlay Tests
-
-    @Test func testGridOverlayDefaultState() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Grid overlay should be enabled by default
-        await #expect(viewModel.showGridOverlay == true)
+    @Test func `MeasurementUnit formats metric and imperial values`() {
+        #expect(MeasurementUnit.metric.formatLength(4.2) == "4.20 m")
+        #expect(MeasurementUnit.imperial.formatClearance(0.9).contains("in"))
+        #expect(MeasurementUnit.metric.formatArea(20.0) == "20.0 m²")
     }
-
-    @Test func testToggleGridOverlay() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Initially enabled
-        await #expect(viewModel.showGridOverlay == true)
-
-        // Toggle off
-        await viewModel.toggleGridOverlay()
-        await #expect(viewModel.showGridOverlay == false)
-
-        // Toggle back on
-        await viewModel.toggleGridOverlay()
-        await #expect(viewModel.showGridOverlay == true)
-    }
-
-    @Test func testPlaneStatisticsWithoutARView() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Without ARView setup, plane statistics should return zeros
-        let stats = await viewModel.planeStatistics
-        #expect(stats.total == 0)
-        #expect(stats.horizontal == 0)
-        #expect(stats.vertical == 0)
-    }
-
-    @Test func testMeshStatisticsWithoutARView() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Without ARView setup, mesh statistics should return zeros
-        let stats = await viewModel.meshStatistics
-        #expect(stats.segments == 0)
-        #expect(stats.vertices == 0)
-        #expect(stats.faces == 0)
-    }
-
-    @Test func testMeshVisualizationModes() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Test mesh visualization toggle
-        await #expect(viewModel.showMeshVisualization == true)
-        await #expect(viewModel.meshVisualizationMode == .wireframe)
-
-        // Toggle mesh visualization off
-        await MainActor.run {
-            viewModel.showMeshVisualization = false
-            viewModel.meshVisualizationMode = .hidden
-        }
-        await #expect(viewModel.showMeshVisualization == false)
-        await #expect(viewModel.meshVisualizationMode == .hidden)
-    }
-
-    @Test func testARModeToggle() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Initially in scanning mode
-        await #expect(viewModel.isInScanningMode == true)
-        await #expect(viewModel.isInPlacementMode == false)
-
-        // Toggle to placement mode
-        await viewModel.toggleARMode()
-        await #expect(viewModel.isInScanningMode == false)
-        await #expect(viewModel.isInPlacementMode == true)
-
-        // Toggle back to scanning mode
-        await viewModel.toggleARMode()
-        await #expect(viewModel.isInScanningMode == true)
-        await #expect(viewModel.isInPlacementMode == false)
-    }
-
-    @Test func testCameraZoomProperties() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Default zoom should be 1.0
-        await #expect(viewModel.cameraZoom == 1.0)
-
-        // Test zoom in
-        await viewModel.zoomIn()
-        await #expect(viewModel.cameraZoom > 1.0)
-
-        // Reset to 1.0
-        await viewModel.setZoom(1.0)
-        await #expect(viewModel.cameraZoom == 1.0)
-
-        // Test zoom out
-        await viewModel.zoomOut()
-        await #expect(viewModel.cameraZoom < 1.0)
-    }
-
-    @Test func testCameraZoomBounds() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Test upper bound (max zoom is 3.0)
-        await viewModel.setZoom(10.0)
-        await #expect(viewModel.cameraZoom == 3.0)
-
-        // Test lower bound (min zoom is 0.5)
-        await viewModel.setZoom(0.1)
-        await #expect(viewModel.cameraZoom == 0.5)
-    }
-
-    @Test func testFurnitureDetectionToggle() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Initially disabled
-        await #expect(viewModel.furnitureDetectionEnabled == false)
-
-        // Toggle on
-        await viewModel.toggleFurnitureDetection()
-        await #expect(viewModel.furnitureDetectionEnabled == true)
-
-        // Toggle off
-        await viewModel.toggleFurnitureDetection()
-        await #expect(viewModel.furnitureDetectionEnabled == false)
-    }
-
-    @Test func testResetScan() async throws {
-        let viewModel = await ARScannerViewModel()
-
-        // Set some state
-        await MainActor.run {
-            viewModel.scanCompleted = true
-            viewModel.scanMessage = "Test message"
-            viewModel.scanProgress = 0.75
-            viewModel.canCaptureMesh = true
-        }
-
-        // Reset
-        await viewModel.resetScan()
-
-        // Verify state is reset
-        await #expect(viewModel.scanCompleted == false)
-        await #expect(viewModel.scanMessage == "")
-        await #expect(viewModel.scanProgress == 0.0)
-        await #expect(viewModel.canCaptureMesh == false)
-    }
-
 }

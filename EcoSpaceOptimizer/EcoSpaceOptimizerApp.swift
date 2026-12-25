@@ -2,23 +2,34 @@
 //  EcoSpaceOptimizerApp.swift
 //  EcoSpaceOptimizer
 //
-//  Created by Vernon Stinebaker on 9/27/25.
+//  Registers all 4 SwiftData models locally with in-memory fallback so launch never crashes.
 //
 
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 @main
 struct EcoSpaceOptimizerApp: App {
-    // Configure SwiftData with CloudKit sync
     let modelContainer: ModelContainer
 
     init() {
+        let schema = Schema([
+            UserProfile.self,
+            RoomLayout.self,
+            LayoutSuggestion.self,
+            UserFurnitureItem.self
+        ])
+
         do {
-            // Configure SwiftData with CloudKit sync
-            modelContainer = try ModelContainer(for: UserProfile.self)
+            let localConfig = ModelConfiguration("EcoSpaceStudio", schema: schema, isStoredInMemoryOnly: false, cloudKitDatabase: .none)
+            modelContainer = try ModelContainer(for: schema, configurations: [localConfig])
         } catch {
-            fatalError("Failed to configure SwiftData container: \(error.localizedDescription)")
+            do {
+                let fallbackConfig = ModelConfiguration("EcoSpaceStudioFallback", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+                modelContainer = try ModelContainer(for: schema, configurations: [fallbackConfig])
+            } catch {
+                fatalError("Failed to initialize SwiftData container: \(error.localizedDescription)")
+            }
         }
     }
 

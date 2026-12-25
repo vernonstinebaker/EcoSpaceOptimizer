@@ -2,59 +2,53 @@
 //  ContentView.swift
 //  EcoSpaceOptimizer
 //
-//  Created by Vernon Stinebaker on 9/27/25.
+//  Root 4-tab shell sharing RoomStudioStore and FurnitureCatalog via @Environment.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var arViewModel = ARScannerViewModel()
-    
+    @Environment(\.modelContext) private var modelContext
+    @State private var store = RoomStudioStore()
+    @State private var catalog = FurnitureCatalog()
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 20) {
-                Text("EcoSpace Optimizer")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(.green)
-
-                Text("Scan your room to optimize your space")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-
-                VStack(spacing: 16) {
-                    NavigationLink(destination: ARScannerView(viewModel: arViewModel)) {
-                        HStack {
-                            Image(systemName: "camera.viewfinder")
-                            Text("Start Room Scan")
-                        }
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(Color.blue)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
-
-                    NavigationLink(destination: SuggestionsList()) {
-                        HStack {
-                            Image(systemName: "lightbulb.max.fill")
-                            Text("View Suggestions")
-                        }
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(Color.orange)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
+        TabView(selection: $store.selectedTab) {
+            StudioView()
+                .tabItem {
+                    Label("Studio", systemImage: "square.grid.2x2")
                 }
-                .padding(.top, 20)
-            }
-            .padding()
+                .tag(RoomStudioStore.AppTab.studio)
+
+            FurnitureBrowser()
+                .tabItem {
+                    Label("Catalog", systemImage: "sofa")
+                }
+                .tag(RoomStudioStore.AppTab.catalog)
+
+            ARScannerView()
+                .tabItem {
+                    Label("Scan", systemImage: "camera.viewfinder")
+                }
+                .tag(RoomStudioStore.AppTab.scan)
+
+            SettingsView()
+                .tabItem {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .tag(RoomStudioStore.AppTab.settings)
+        }
+        .tint(AppTheme.sage)
+        .environment(store)
+        .environment(catalog)
+        .onAppear {
+            store.attach(modelContext: modelContext)
         }
     }
 }
 
 #Preview {
     ContentView()
+        .modelContainer(for: [UserProfile.self, RoomLayout.self, LayoutSuggestion.self, UserFurnitureItem.self], inMemory: true)
 }

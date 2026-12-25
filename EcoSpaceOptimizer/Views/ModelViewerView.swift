@@ -2,128 +2,97 @@
 //  ModelViewerView.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  Clean SceneKit-backed 3D USDZ viewer with orbit/zoom and model metadata.
 //
 
+import SceneKit
 import SwiftUI
-import RealityKit
 
 struct ModelViewerView: View {
     let modelURL: URL?
 
-    @StateObject private var viewModel = ModelViewerViewModel()
+    @State private var viewModel = ModelViewerViewModel()
 
     var body: some View {
         ZStack {
-            RealityViewContainer(viewModel: viewModel)
-                .edgesIgnoringSafeArea(.all)
+            AppTheme.canvas.ignoresSafeArea()
 
-            // Loading overlay
-            if viewModel.isLoading {
-                VStack {
-                    ProgressView("Loading model...")
-                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(Color.black.opacity(0.7))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+            if let scene = viewModel.loadedScene {
+                SceneKitFileView(scene: scene, lightingEnabled: viewModel.lightingEnabled)
+                    .ignoresSafeArea(edges: .bottom)
+            } else if viewModel.isLoading {
+                ProgressView("Loading 3D model...")
+            } else if let error = viewModel.error {
+                ErrorView(error: error) {
+                    viewModel.resetError()
+                    if let url = modelURL { viewModel.loadModel(from: url) }
                 }
+            } else {
+                ContentUnavailableView(
+                    "No USDZ Loaded",
+                    systemImage: "cube.transparent",
+                    description: Text("Export a room from the Studio to inspect its 3D USDZ archive.")
+                )
             }
 
-            // Error overlay
-            if let error = viewModel.error {
+            if let info = viewModel.modelInfo {
                 VStack {
                     Spacer()
-                    ErrorView(error: error) {
-                        viewModel.resetError()
-                    }
-                    .padding(.bottom, 50)
-                }
-            }
-
-            // Control overlay
-            VStack {
-                HStack {
-                    Spacer()
-                    VStack(spacing: 16) {
-                        // Reset camera button
-                        Button(action: viewModel.resetCamera) {
-                            Image(systemName: "arrow.counterclockwise.circle.fill")
-                                .font(.title2)
-                                .foregroundColor(.white)
-                                .background(Color.blue.opacity(0.8))
-                                .clipShape(Circle())
-                                .frame(width: 50, height: 50)
-                        }
-
-                        // Lighting toggle
-                        Button(action: viewModel.toggleLighting) {
-                            Image(systemName: viewModel.lightingEnabled ? "lightbulb.fill" : "lightbulb")
-                                .font(.title2)
-                                .foregroundColor(.white)
-                                .background(Color.yellow.opacity(0.8))
-                                .clipShape(Circle())
-                                .frame(width: 50, height: 50)
-                        }
-                    }
-                    .padding(.trailing, 20)
-                    .padding(.top, 50)
-                }
-                Spacer()
-
-                // Model info display
-                if let info = viewModel.modelInfo {
-                    VStack(spacing: 8) {
-                        Text(info.name)
-                            .font(.headline)
-                            .foregroundColor(.white)
-
-                        HStack(spacing: 16) {
-                            Text("Size: \(info.formattedFileSize)")
-                                .font(.caption)
-                                .foregroundColor(.white.opacity(0.8))
-
-                            if let dimensions = info.dimensions {
-                                Text("Dimensions: \(String(format: "%.2f × %.2f × %.2f", dimensions.x, dimensions.y, dimensions.z))")
-                                    .font(.caption)
-                                    .foregroundColor(.white.opacity(0.8))
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(info.name)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppTheme.ink)
+                            if let d = info.dimensions {
+                                Text(String(format: "%.1f × %.1f × %.1f m · %@", d.x, d.z, d.y, info.formattedFileSize))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(AppTheme.inkSecondary)
                             }
                         }
+                        Spacer()
+                        Button {
+                            viewModel.toggleLighting()
+                        } label: {
+                            Image(systemName: viewModel.lightingEnabled ? "sun.max.fill" : "moon.fill")
+                                .frame(width: 38, height: 38)
+                                .background(AppTheme.surfaceSubtle, in: Circle())
+                        }
+                        .accessibilityLabel(viewModel.lightingEnabled ? "Dim lighting" : "Brighten lighting")
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(Color.black.opacity(0.7))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .padding(.bottom, 20)
+                    .padding(12)
+                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous).stroke(AppTheme.rule, lineWidth: 1))
+                    .padding()
                 }
             }
         }
+        .navigationTitle("3D Model Viewer")
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if let url = modelURL {
                 viewModel.loadModel(from: url)
             }
         }
-        .navigationTitle("3D Model Viewer")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-struct RealityViewContainer: UIViewRepresentable {
-    @ObservedObject var viewModel: ModelViewerViewModel
+private struct SceneKitFileView: UIViewRepresentable {
+    let scene: SCNScene
+    let lightingEnabled: Bool
 
-    func makeUIView(context: Context) -> ARView {
-        let arView = ARView(frame: .zero)
-        viewModel.setupRealityView(arView)
-        return arView
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView(frame: .zero)
+        view.allowsCameraControl = true
+        view.autoenablesDefaultLighting = lightingEnabled
+        view.backgroundColor = UIColor(AppTheme.canvas)
+        view.antialiasingMode = .multisampling4X
+        view.scene = scene
+        return view
     }
 
-    func updateUIView(_ uiView: ARView, context: Context) {
-        // Update view if needed
-    }
-}
-
-#Preview {
-    NavigationStack {
-        ModelViewerView(modelURL: nil)
+    func updateUIView(_ view: SCNView, context: Context) {
+        view.autoenablesDefaultLighting = lightingEnabled
+        view.backgroundColor = UIColor(AppTheme.canvas)
+        view.scene = scene
     }
 }

@@ -81,7 +81,7 @@ enum AppTheme {
     }
 }
 
-enum MeasurementUnit: String, CaseIterable, Codable, Sendable, Identifiable {
+nonisolated enum MeasurementUnit: String, CaseIterable, Codable, Sendable, Identifiable {
     case metric
     case imperial
 

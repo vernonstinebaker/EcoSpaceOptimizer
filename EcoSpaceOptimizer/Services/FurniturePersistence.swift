@@ -2,44 +2,39 @@
 //  FurniturePersistence.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  SwiftData persistence for favorites, recently viewed, and custom furniture items.
 //
 
-import SwiftData
 import Foundation
+import SwiftData
 
 @Model
 final class UserFurnitureItem {
     var id: UUID
     var baseItemId: UUID?
     var customName: String?
+    var customCategoryRaw: String?
     var customDimensions: FurnitureDimensions?
     var customProperties: FurnitureProperties?
     var isFavorite: Bool
     var dateAdded: Date
     var lastViewed: Date?
 
-    // Relationship to base catalog item (if it's a modified catalog item)
-    var baseItem: FurnitureItem? {
-        get {
-            // This would need to be resolved from the catalog
-            // For now, return nil - this is a simplified implementation
-            return nil
-        }
-    }
-
     init(
+        id: UUID = UUID(),
         baseItemId: UUID? = nil,
         customName: String? = nil,
+        customCategoryRaw: String? = nil,
         customDimensions: FurnitureDimensions? = nil,
         customProperties: FurnitureProperties? = nil,
         isFavorite: Bool = false,
         dateAdded: Date = Date(),
         lastViewed: Date? = nil
     ) {
-        self.id = UUID()
+        self.id = id
         self.baseItemId = baseItemId
         self.customName = customName
+        self.customCategoryRaw = customCategoryRaw
         self.customDimensions = customDimensions
         self.customProperties = customProperties
         self.isFavorite = isFavorite
@@ -47,126 +42,135 @@ final class UserFurnitureItem {
         self.lastViewed = lastViewed
     }
 
-    // Convert to FurnitureItem for use in layouts
     func toFurnitureItem(baseItem: FurnitureItem? = nil) -> FurnitureItem {
-        let effectiveName = customName ?? baseItem?.name ?? "Custom Item"
-        let effectiveDimensions = customDimensions ?? baseItem?.dimensions ?? FurnitureDimensions(width: 1.0, length: 1.0, height: 1.0)
-        let effectiveProperties = customProperties ?? baseItem?.properties ?? FurnitureProperties()
-        let effectiveCategory = baseItem?.category ?? .decor
-
+        let effectiveCategory = customCategoryRaw.flatMap { FurnitureCategory(rawValue: $0) } ?? baseItem?.category ?? .decor
         return FurnitureItem(
             id: id,
-            name: effectiveName,
+            name: customName ?? baseItem?.name ?? "Custom Item",
             category: effectiveCategory,
-            dimensions: effectiveDimensions,
-            properties: effectiveProperties
+            dimensions: customDimensions ?? baseItem?.dimensions ?? FurnitureDimensions(width: 1.0, length: 0.6, height: 0.8),
+            properties: customProperties ?? baseItem?.properties ?? FurnitureProperties()
         )
     }
 }
 
 @MainActor
-class FurniturePersistenceManager {
+final class FurniturePersistenceManager {
     private let modelContainer: ModelContainer
     private let modelContext: ModelContext
 
-    init() {
+    init(modelContainer: ModelContainer) {
+        self.modelContainer = modelContainer
+        self.modelContext = ModelContext(modelContainer)
+    }
+
+    init(inMemoryOnly: Bool = false) {
+        let schema = Schema([UserFurnitureItem.self])
         do {
-            let schema = Schema([UserFurnitureItem.self])
-            let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-            modelContainer = try ModelContainer(for: schema, configurations: [modelConfiguration])
+            let config = ModelConfiguration("FurnitureUserItems", schema: schema, isStoredInMemoryOnly: inMemoryOnly, cloudKitDatabase: .none)
+            modelContainer = try ModelContainer(for: schema, configurations: [config])
             modelContext = ModelContext(modelContainer)
         } catch {
-            fatalError("Failed to initialize model container: \(error)")
+            do {
+                let fallback = ModelConfiguration("FurnitureUserItemsFallback", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+                modelContainer = try ModelContainer(for: schema, configurations: [fallback])
+                modelContext = ModelContext(modelContainer)
+            } catch {
+                fatalError("Failed to initialize furniture model container: \(error)")
+            }
         }
     }
 
     // MARK: - Favorites
 
-    func addToFavorites(_ item: FurnitureItem) async throws {
-        let userItem = UserFurnitureItem(
-            baseItemId: item.id,
-            isFavorite: true
-        )
-        modelContext.insert(userItem)
-        try modelContext.save()
-    }
-
-    func removeFromFavorites(_ item: FurnitureItem) async throws {
-        let itemId = item.id
-        let descriptor = FetchDescriptor<UserFurnitureItem>(
-            predicate: #Predicate { $0.baseItemId == itemId && $0.isFavorite == true }
-        )
-
-        let results = try modelContext.fetch(descriptor)
-        for userItem in results {
-            modelContext.delete(userItem)
-        }
-        try modelContext.save()
-    }
-
-    func isFavorite(_ item: FurnitureItem) async -> Bool {
-        let itemId = item.id
-        let descriptor = FetchDescriptor<UserFurnitureItem>(
-            predicate: #Predicate { $0.baseItemId == itemId && $0.isFavorite == true }
-        )
-
-        let count = (try? modelContext.fetchCount(descriptor)) ?? 0
-        return count > 0
-    }
-
-    func getFavoriteItems() async throws -> [FurnitureItem] {
-        let descriptor = FetchDescriptor<UserFurnitureItem>(
-            predicate: #Predicate { $0.isFavorite == true },
-            sortBy: [SortDescriptor(\.dateAdded, order: .reverse)]
-        )
-
-        let userItems = try modelContext.fetch(descriptor)
-        // Note: In a real implementation, you'd resolve these against the catalog
-        // For now, return empty array as we don't have the catalog reference here
-        _ = userItems
-        return []
-    }
-
-    // MARK: - Recently Viewed
-
-    func markAsViewed(_ item: FurnitureItem) async throws {
+    func addToFavorites(_ item: FurnitureItem) throws {
         let itemId = item.id
         let descriptor = FetchDescriptor<UserFurnitureItem>(
             predicate: #Predicate { $0.baseItemId == itemId }
         )
-
-        let results = try modelContext.fetch(descriptor)
-
-        if let existingItem = results.first {
-            existingItem.lastViewed = Date()
+        if let existing = try modelContext.fetch(descriptor).first {
+            existing.isFavorite = true
         } else {
-            let userItem = UserFurnitureItem(
-                baseItemId: item.id,
-                lastViewed: Date()
-            )
+            let userItem = UserFurnitureItem(baseItemId: item.id, isFavorite: true)
             modelContext.insert(userItem)
         }
-
         try modelContext.save()
     }
 
-    func getRecentlyViewed(limit: Int = 10) async throws -> [FurnitureItem] {
+    func removeFromFavorites(_ item: FurnitureItem) throws {
+        let itemId = item.id
+        let descriptor = FetchDescriptor<UserFurnitureItem>(
+            predicate: #Predicate { $0.baseItemId == itemId && $0.isFavorite == true }
+        )
+        let results = try modelContext.fetch(descriptor)
+        for userItem in results {
+            if userItem.lastViewed != nil {
+                userItem.isFavorite = false
+            } else {
+                modelContext.delete(userItem)
+            }
+        }
+        try modelContext.save()
+    }
+
+    func isFavorite(_ item: FurnitureItem) -> Bool {
+        let itemId = item.id
+        let descriptor = FetchDescriptor<UserFurnitureItem>(
+            predicate: #Predicate { $0.baseItemId == itemId && $0.isFavorite == true }
+        )
+        return ((try? modelContext.fetchCount(descriptor)) ?? 0) > 0
+    }
+
+    func getFavoriteItems(from catalogItems: [FurnitureItem]) throws -> [FurnitureItem] {
+        let descriptor = FetchDescriptor<UserFurnitureItem>(
+            predicate: #Predicate { $0.isFavorite == true },
+            sortBy: [SortDescriptor(\.dateAdded, order: .reverse)]
+        )
+        let byID = Dictionary(uniqueKeysWithValues: catalogItems.map { ($0.id, $0) })
+        let userItems = try modelContext.fetch(descriptor)
+        return userItems.compactMap { entry in
+            guard let baseID = entry.baseItemId else { return nil }
+            return byID[baseID]
+        }
+    }
+
+    // MARK: - Recently Viewed
+
+    func markAsViewed(_ item: FurnitureItem) throws {
+        let itemId = item.id
+        let descriptor = FetchDescriptor<UserFurnitureItem>(
+            predicate: #Predicate { $0.baseItemId == itemId }
+        )
+        if let existing = try modelContext.fetch(descriptor).first {
+            existing.lastViewed = Date()
+        } else {
+            let userItem = UserFurnitureItem(baseItemId: item.id, lastViewed: Date())
+            modelContext.insert(userItem)
+        }
+        try modelContext.save()
+    }
+
+    func getRecentlyViewed(from catalogItems: [FurnitureItem], limit: Int = 10) throws -> [FurnitureItem] {
         let descriptor = FetchDescriptor<UserFurnitureItem>(
             predicate: #Predicate { $0.lastViewed != nil },
             sortBy: [SortDescriptor(\.lastViewed, order: .reverse)]
         )
-
+        let byID = Dictionary(uniqueKeysWithValues: catalogItems.map { ($0.id, $0) })
         let userItems = try modelContext.fetch(descriptor).prefix(limit)
-        // Note: In a real implementation, you'd resolve these against the catalog
-        _ = userItems
-        return []
+        return userItems.compactMap { entry in
+            guard let baseID = entry.baseItemId else { return nil }
+            return byID[baseID]
+        }
     }
 
     // MARK: - Custom Items
 
-    func saveCustomItem(_ item: FurnitureItem) async throws {
+    func saveCustomItem(_ item: FurnitureItem) throws {
         let userItem = UserFurnitureItem(
+            id: item.id,
+            baseItemId: nil,
             customName: item.name,
+            customCategoryRaw: item.category.rawValue,
             customDimensions: item.dimensions,
             customProperties: item.properties,
             isFavorite: false
@@ -175,71 +179,24 @@ class FurniturePersistenceManager {
         try modelContext.save()
     }
 
-    func getCustomItems() async throws -> [FurnitureItem] {
+    func getCustomItems() throws -> [FurnitureItem] {
         let descriptor = FetchDescriptor<UserFurnitureItem>(
-            predicate: #Predicate { $0.baseItemId == nil }, // Custom items have no base item
+            predicate: #Predicate { $0.baseItemId == nil },
             sortBy: [SortDescriptor(\.dateAdded, order: .reverse)]
         )
-
         let userItems = try modelContext.fetch(descriptor)
         return userItems.map { $0.toFurnitureItem() }
     }
 
-    func updateCustomItem(_ item: FurnitureItem) async throws {
+    func deleteCustomItem(_ item: FurnitureItem) throws {
         let itemId = item.id
         let descriptor = FetchDescriptor<UserFurnitureItem>(
             predicate: #Predicate { $0.id == itemId }
         )
-
-        let results = try modelContext.fetch(descriptor)
-        if let userItem = results.first {
-            userItem.customName = item.name
-            userItem.customDimensions = item.dimensions
-            userItem.customProperties = item.properties
-            try modelContext.save()
-        }
-    }
-
-    func deleteCustomItem(_ item: FurnitureItem) async throws {
-        let itemId = item.id
-        let descriptor = FetchDescriptor<UserFurnitureItem>(
-            predicate: #Predicate { $0.id == itemId }
-        )
-
         let results = try modelContext.fetch(descriptor)
         for userItem in results {
             modelContext.delete(userItem)
         }
         try modelContext.save()
-    }
-
-    // MARK: - Statistics
-
-    func getUsageStatistics() async throws -> FurnitureUsageStats {
-        let allItems = try modelContext.fetch(FetchDescriptor<UserFurnitureItem>())
-
-        let favoriteCount = allItems.filter { $0.isFavorite }.count
-        let customCount = allItems.filter { $0.baseItemId == nil }.count
-        let viewedCount = allItems.filter { $0.lastViewed != nil }.count
-
-        return FurnitureUsageStats(
-            totalItems: allItems.count,
-            favoriteCount: favoriteCount,
-            customCount: customCount,
-            viewedCount: viewedCount
-        )
-    }
-}
-
-struct FurnitureUsageStats {
-    let totalItems: Int
-    let favoriteCount: Int
-    let customCount: Int
-    let viewedCount: Int
-
-    var mostUsedCategory: String {
-        // This would require more complex analysis
-        // For now, return a placeholder
-        return "Seating"
     }
 }

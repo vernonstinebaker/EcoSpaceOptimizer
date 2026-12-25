@@ -2,365 +2,336 @@
 //  FurnitureBrowser.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  Eco-rated furniture catalog browser with search, category pills,
+//  favorites filter, Add-to-Room placement, and Custom Piece creation.
 //
 
 import SwiftUI
 
 struct FurnitureBrowser: View {
-    @StateObject private var catalog = FurnitureCatalog()
+    @Environment(FurnitureCatalog.self) private var catalog
+    @Environment(RoomStudioStore.self) private var store
+
     @State private var selectedCategory: FurnitureCategory?
     @State private var searchText = ""
-    @State private var sortOption: FurnitureCatalog.SortOption = .name
-    @State private var showingFilters = false
-    @State private var minPrice: Double?
-    @State private var maxPrice: Double?
+    @State private var sortOption: FurnitureCatalog.SortOption = .ecoRating
+    @State private var favoritesOnly = false
+    @State private var showingAddCustom = false
+    @State private var hapticAdd = 0
 
-    var filteredItems: [FurnitureItem] {
-        var items = catalog.furnitureItems
+    private var filteredItems: [FurnitureItem] {
+        var items = catalog.allItems
 
-        // Apply category filter
+        if favoritesOnly {
+            items = items.filter { catalog.favoriteIDs.contains($0.id) }
+        }
         if let category = selectedCategory {
             items = items.filter { $0.category == category }
         }
-
-        // Apply search filter
-        if !searchText.isEmpty {
-            let lowercasedQuery = searchText.lowercased()
-            items = items.filter { item in
-                item.name.lowercased().contains(lowercasedQuery) ||
-                item.category.displayName.lowercased().contains(lowercasedQuery) ||
-                item.properties.material.lowercased().contains(lowercasedQuery)
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !query.isEmpty {
+            items = items.filter {
+                $0.name.lowercased().contains(query) ||
+                $0.category.displayName.lowercased().contains(query) ||
+                $0.properties.material.lowercased().contains(query)
             }
         }
 
-        // Apply price filter
-        if minPrice != nil || maxPrice != nil {
-            items = items.filter { item in
-                let price = item.properties.cost
-                let meetsMin = minPrice == nil || price >= minPrice!
-                let meetsMax = maxPrice == nil || price <= maxPrice!
-                return meetsMin && meetsMax
-            }
-        }
-
-        // Apply sorting
         switch sortOption {
-        case .name:
-            items = items.sorted { $0.name < $1.name }
-        case .priceLowToHigh:
-            items = items.sorted { $0.properties.cost < $1.properties.cost }
-        case .priceHighToLow:
-            items = items.sorted { $0.properties.cost > $1.properties.cost }
-        case .size:
-            items = items.sorted { $0.area > $1.area }
+        case .name: return items.sorted { $0.name < $1.name }
+        case .ecoRating: return items.sorted { $0.properties.ecoRating > $1.properties.ecoRating || ($0.properties.ecoRating == $1.properties.ecoRating && $0.name < $1.name) }
+        case .priceLowToHigh: return items.sorted { $0.properties.cost < $1.properties.cost }
+        case .priceHighToLow: return items.sorted { $0.properties.cost > $1.properties.cost }
+        case .size: return items.sorted { $0.area > $1.area }
         }
-
-        return items
     }
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                if catalog.isLoading {
-                    ProgressView("Loading furniture catalog...")
-                } else if let error = catalog.error {
-                    ErrorView(error: error) {
-                        catalog.loadCatalog()
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        // Search and Filter Bar
-                        SearchAndFilterBar(
-                            searchText: $searchText,
-                            selectedCategory: $selectedCategory,
-                            categories: catalog.categories,
-                            sortOption: $sortOption,
-                            showingFilters: $showingFilters
-                        )
-
-                        // Results Count
-                        Text("\(filteredItems.count) items")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal)
-                            .padding(.vertical, 8)
-
-                        // Furniture Grid
-                        ScrollView {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 16) {
-                                ForEach(filteredItems) { item in
-                                    FurnitureItemCard(item: item, catalog: catalog)
+            VStack(spacing: 0) {
+                // Filter header
+                VStack(spacing: 10) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            filterChip(title: "All", isSelected: selectedCategory == nil && !favoritesOnly) {
+                                selectedCategory = nil
+                                favoritesOnly = false
+                            }
+                            filterChip(title: "Favorites", icon: "heart.fill", isSelected: favoritesOnly) {
+                                favoritesOnly.toggle()
+                            }
+                            ForEach(catalog.categories) { category in
+                                filterChip(title: category.displayName, isSelected: selectedCategory == category) {
+                                    selectedCategory = (selectedCategory == category) ? nil : category
                                 }
                             }
-                            .padding()
+                        }
+                        .padding(.horizontal, AppTheme.Spacing.lg)
+                    }
+
+                    HStack {
+                        Text("\(filteredItems.count) pieces")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(AppTheme.inkSecondary)
+                        Spacer()
+                        Menu {
+                            ForEach(FurnitureCatalog.SortOption.allCases) { opt in
+                                Button {
+                                    sortOption = opt
+                                } label: {
+                                    HStack {
+                                        Text(opt.displayName)
+                                        if sortOption == opt { Image(systemName: "checkmark") }
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(sortOption.displayName)
+                                    .font(.caption.weight(.semibold))
+                                Image(systemName: "chevron.down")
+                                    .font(.caption2)
+                            }
+                            .foregroundStyle(AppTheme.sage)
                         }
                     }
+                    .padding(.horizontal, AppTheme.Spacing.lg)
                 }
-            }
-            .navigationTitle("Furniture Catalog")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: { showingFilters.toggle() }) {
-                        Image(systemName: "line.horizontal.3.decrease.circle")
-                    }
-                }
-            }
-            .sheet(isPresented: $showingFilters) {
-                FilterSheet(
-                    minPrice: $minPrice,
-                    maxPrice: $maxPrice,
-                    selectedCategory: $selectedCategory,
-                    categories: catalog.categories
-                )
-            }
-        }
-    }
-}
+                .padding(.vertical, 8)
+                .background(AppTheme.canvas)
 
-struct SearchAndFilterBar: View {
-    @Binding var searchText: String
-    @Binding var selectedCategory: FurnitureCategory?
-    let categories: [FurnitureCategory]
-    @Binding var sortOption: FurnitureCatalog.SortOption
-    @Binding var showingFilters: Bool
+                Divider().overlay(AppTheme.rule)
 
-    var body: some View {
-        VStack(spacing: 12) {
-            // Search Bar
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
-                TextField("Search furniture...", text: $searchText)
-                    .textFieldStyle(.plain)
-                if !searchText.isEmpty {
-                    Button(action: { searchText = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.secondary)
-                    }
-                }
-            }
-            .padding(12)
-            .background(Color(.systemGray6))
-            .cornerRadius(12)
-            .padding(.horizontal)
-
-            // Category Pills and Sort
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    // All Categories
-                    CategoryPill(
-                        title: "All",
-                        isSelected: selectedCategory == nil,
-                        action: { selectedCategory = nil }
+                if filteredItems.isEmpty {
+                    ContentUnavailableView(
+                        favoritesOnly ? "No Favorites Yet" : "No Matching Furniture",
+                        systemImage: favoritesOnly ? "heart" : "magnifyingglass",
+                        description: Text(favoritesOnly ? "Tap the heart on any piece to save it here." : "Try clearing your search or category filter.")
                     )
-
-                    // Individual Categories
-                    ForEach(categories, id: \.self) { category in
-                        CategoryPill(
-                            title: category.displayName,
-                            isSelected: selectedCategory == category,
-                            action: { selectedCategory = category }
-                        )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(AppTheme.canvas)
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 162), spacing: 12)], spacing: 12) {
+                            ForEach(filteredItems) { item in
+                                FurnitureItemCard(
+                                    item: item,
+                                    isFavorite: catalog.isFavorite(item),
+                                    unit: store.unit,
+                                    onToggleFavorite: { catalog.toggleFavorite(item) },
+                                    onAddToRoom: {
+                                        catalog.markAsViewed(item)
+                                        store.addFurnitureItem(item)
+                                        hapticAdd += 1
+                                        store.selectedTab = .studio
+                                    }
+                                )
+                            }
+                        }
+                        .padding(AppTheme.Spacing.lg)
                     }
+                    .background(AppTheme.canvas)
                 }
-                .padding(.horizontal)
             }
-
-            // Sort Menu
-            HStack {
-                Text("Sort by:")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                Menu {
-                    Button(action: { sortOption = .name }) {
-                        Label("Name", systemImage: "textformat")
+            .background(AppTheme.canvas)
+            .navigationTitle("Catalog")
+            .searchable(text: $searchText, prompt: "Search furniture or material...")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingAddCustom = true
+                    } label: {
+                        Image(systemName: "plus")
                     }
-                    Button(action: { sortOption = .priceLowToHigh }) {
-                        Label("Price: Low to High", systemImage: "dollarsign.circle")
-                    }
-                    Button(action: { sortOption = .priceHighToLow }) {
-                        Label("Price: High to Low", systemImage: "dollarsign.circle.fill")
-                    }
-                    Button(action: { sortOption = .size }) {
-                        Label("Size", systemImage: "square.resize")
-                    }
-                } label: {
-                    HStack {
-                        Text(sortOption.displayName)
-                            .font(.caption)
-                        Image(systemName: "chevron.down")
-                            .font(.caption)
-                    }
-                    .foregroundColor(.blue)
+                    .accessibilityLabel("Add custom furniture piece")
                 }
-
-                Spacer()
             }
-            .padding(.horizontal)
+            .sensoryFeedback(.success, trigger: hapticAdd)
+            .sheet(isPresented: $showingAddCustom) {
+                AddCustomFurnitureSheet()
+            }
         }
-        .padding(.vertical, 8)
-        .background(Color(.systemBackground))
     }
-}
 
-struct CategoryPill: View {
-    let title: String
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
+    private func filterChip(title: String, icon: String? = nil, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.caption)
-                .fontWeight(.medium)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(isSelected ? Color.blue : Color(.systemGray5))
-                .foregroundColor(isSelected ? .white : .primary)
-                .cornerRadius(16)
+            HStack(spacing: 4) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.caption2)
+                }
+                Text(title)
+                    .font(.caption.weight(.medium))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(isSelected ? AppTheme.sageSoft : AppTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(isSelected ? AppTheme.sage : AppTheme.rule, lineWidth: 1))
+            .foregroundStyle(isSelected ? AppTheme.sage : AppTheme.ink)
         }
+        .buttonStyle(.plain)
     }
 }
 
-struct FurnitureItemCard: View {
+private struct FurnitureItemCard: View {
     let item: FurnitureItem
-    let catalog: FurnitureCatalog
-    @State private var isFavorite = false
+    let isFavorite: Bool
+    let unit: MeasurementUnit
+    let onToggleFavorite: () -> Void
+    let onAddToRoom: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topTrailing) {
-                // Item Image Placeholder
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color(.systemGray5))
-                        .frame(height: 120)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous)
+                    .fill(AppTheme.surfaceSubtle)
+                    .frame(height: 92)
+                    .overlay(
+                        Image(systemName: item.category.iconName)
+                            .font(.system(size: 32, weight: .light))
+                            .foregroundStyle(AppTheme.sage)
+                    )
 
-                    Image(systemName: item.category.iconName)
-                        .font(.largeTitle)
-                        .foregroundColor(.secondary)
-                }
-
-                // Favorite Button
-                Button(action: toggleFavorite) {
+                Button(action: onToggleFavorite) {
                     Image(systemName: isFavorite ? "heart.fill" : "heart")
-                        .foregroundColor(isFavorite ? .red : .gray)
-                        .padding(8)
-                        .background(Color.white.opacity(0.8))
-                        .clipShape(Circle())
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isFavorite ? AppTheme.terracotta : AppTheme.inkSecondary)
+                        .frame(width: 32, height: 32)
+                        .background(AppTheme.surface.opacity(0.9), in: Circle())
                 }
-                .padding(8)
+                .padding(6)
+                .accessibilityLabel(isFavorite ? "Remove from favorites" : "Add to favorites")
             }
 
-            // Item Details
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.ink)
                     .lineLimit(1)
 
-                Text(item.category.displayName)
+                Text(item.properties.material)
                     .font(.caption)
-                    .foregroundColor(.secondary)
-
-                // Dimensions
-                Text(String(format: "%.1f\" × %.1f\" × %.1f\"",
-                           item.dimensions.width * 39.37,
-                           item.dimensions.length * 39.37,
-                           item.dimensions.height * 39.37))
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(AppTheme.inkSecondary)
                     .lineLimit(1)
 
-                // Price
-                Text(String(format: "$%.0f", item.properties.cost))
-                    .font(.callout)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.green)
-            }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 8)
-        }
-        .background(Color(.systemBackground))
-        .cornerRadius(12)
-        .shadow(radius: 2)
-        .task {
-            isFavorite = await catalog.isFavorite(item)
-        }
-    }
+                Text(unit.formatDimensions(width: item.dimensions.width, length: item.dimensions.length, height: item.dimensions.height))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(AppTheme.inkSecondary)
+                    .lineLimit(1)
 
-    private func toggleFavorite() {
-        Task {
-            do {
-                if isFavorite {
-                    try await catalog.removeFromFavorites(item)
-                } else {
-                    try await catalog.addToFavorites(item)
+                HStack(spacing: 2) {
+                    ForEach(1...5, id: \.self) { idx in
+                        Image(systemName: idx <= item.properties.ecoRating ? "leaf.fill" : "leaf")
+                            .font(.system(size: 9))
+                            .foregroundStyle(idx <= item.properties.ecoRating ? AppTheme.sage : AppTheme.rule)
+                    }
+                    Spacer()
+                    Text("$\(Int(item.properties.cost))")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(AppTheme.ink)
                 }
-                isFavorite.toggle()
-            } catch {
-                // Handle error - could show alert
-                print("Failed to toggle favorite: \(error)")
+                .padding(.top, 2)
             }
+
+            Button(action: onAddToRoom) {
+                Label("Add to Room", systemImage: "plus")
+                    .font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 34)
+            }
+            .buttonStyle(.bordered)
+            .tint(AppTheme.sage)
         }
+        .padding(10)
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous)
+                .stroke(AppTheme.rule, lineWidth: 1)
+        )
     }
 }
 
-struct FilterSheet: View {
-    @Binding var minPrice: Double?
-    @Binding var maxPrice: Double?
-    @Binding var selectedCategory: FurnitureCategory?
-    let categories: [FurnitureCategory]
-
+private struct AddCustomFurnitureSheet: View {
+    @Environment(FurnitureCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
+
+    @State private var name = ""
+    @State private var category: FurnitureCategory = .seating
+    @State private var width = 1.0
+    @State private var length = 0.6
+    @State private var height = 0.8
+    @State private var material = "FSC Oak"
+    @State private var cost = 250.0
+    @State private var ecoRating = 4
+    @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Price Range") {
-                    HStack {
-                        TextField("Min Price", value: $minPrice, format: .currency(code: "USD"))
-                            .keyboardType(.decimalPad)
-                        Text("-")
-                        TextField("Max Price", value: $maxPrice, format: .currency(code: "USD"))
-                            .keyboardType(.decimalPad)
-                    }
-                }
-
-                Section("Category") {
-                    Picker("Category", selection: $selectedCategory) {
-                        Text("All Categories").tag(FurnitureCategory?.none)
-                        ForEach(categories, id: \.self) { category in
-                            Text(category.displayName).tag(FurnitureCategory?.some(category))
+                Section("Piece Details") {
+                    TextField("Name (e.g. Vintage Credenza)", text: $name)
+                    Picker("Category", selection: $category) {
+                        ForEach(FurnitureCategory.allCases) { cat in
+                            Text(cat.displayName).tag(cat)
                         }
                     }
+                    TextField("Material", text: $material)
                 }
-
-                Section {
-                    Button("Clear Filters", role: .destructive) {
-                        minPrice = nil
-                        maxPrice = nil
-                        selectedCategory = nil
+                Section("Dimensions (meters)") {
+                    Stepper(value: $width, in: 0.2...3.5, step: 0.05) {
+                        LabeledContent("Width", value: String(format: "%.2f m", width))
+                    }
+                    Stepper(value: $length, in: 0.2...3.5, step: 0.05) {
+                        LabeledContent("Depth", value: String(format: "%.2f m", length))
+                    }
+                    Stepper(value: $height, in: 0.02...2.6, step: 0.05) {
+                        LabeledContent("Height", value: String(format: "%.2f m", height))
+                    }
+                }
+                Section("Sustainability & Cost") {
+                    Stepper(value: $ecoRating, in: 1...5) {
+                        LabeledContent("Eco Rating", value: "\(ecoRating) / 5")
+                    }
+                    TextField("Estimated cost (USD)", value: $cost, format: .currency(code: "USD"))
+                        .keyboardType(.decimalPad)
+                }
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage).foregroundStyle(AppTheme.terracotta)
                     }
                 }
             }
-            .navigationTitle("Filters")
+            .navigationTitle("Custom Piece")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") {
-                        dismiss()
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !trimmed.isEmpty else {
+                            errorMessage = "Enter a name for this piece."
+                            return
+                        }
+                        let item = FurnitureItem(
+                            name: trimmed,
+                            category: category,
+                            dimensions: FurnitureDimensions(width: width, length: length, height: height),
+                            properties: FurnitureProperties(material: material.isEmpty ? "Wood" : material, cost: max(0, cost), ecoRating: ecoRating)
+                        )
+                        do {
+                            try catalog.addCustomItem(item)
+                            dismiss()
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
                     }
                 }
             }
         }
     }
 }
-
-// MARK: - Extensions
 
 extension FurnitureCategory {
     var iconName: String {
@@ -374,19 +345,4 @@ extension FurnitureCategory {
         case .bedding: return "bed.double"
         }
     }
-}
-
-extension FurnitureCatalog.SortOption {
-    var displayName: String {
-        switch self {
-        case .name: return "Name"
-        case .priceLowToHigh: return "Price: Low to High"
-        case .priceHighToLow: return "Price: High to Low"
-        case .size: return "Size"
-        }
-    }
-}
-
-#Preview {
-    FurnitureBrowser()
 }

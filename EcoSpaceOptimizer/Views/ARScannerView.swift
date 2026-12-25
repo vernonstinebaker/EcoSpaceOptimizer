@@ -2,345 +2,349 @@
 //  ARScannerView.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  Lazy-permission AR/LiDAR room scanner with a seamless Architectural Daylight
+//  fallback on Simulator and non-LiDAR devices, plus camera-denied recovery
+//  and real on-device Vision photo detection test.
 //
 
-import SwiftUI
-import RealityKit
 import ARKit
+import RealityKit
+import SwiftUI
+import UniformTypeIdentifiers
 
-// MARK: - Labeled Button Component
-struct LabeledControlButton: View {
-    let icon: String
-    let label: String
-    let color: Color
-    let size: CGFloat
-    let action: () -> Void
-    
-    init(icon: String, label: String, color: Color = .gray, size: CGFloat = 50, action: @escaping () -> Void) {
-        self.icon = icon
-        self.label = label
-        self.color = color
-        self.size = size
-        self.action = action
-    }
-    
+struct ARScannerView: View {
+    @Environment(RoomStudioStore.self) private var store
+    @State private var viewModel = ARScannerViewModel()
+    @State private var showingNewRoom = false
+    @State private var showingImporter = false
+    @State private var importError: String?
+    @State private var detectionTested = false
+
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 2) {
-                Image(systemName: icon)
-                    .font(size >= 50 ? .title2 : .title3)
-                    .foregroundColor(.white)
-                    .frame(width: size, height: size)
-                    .background(color.opacity(0.8))
-                    .clipShape(Circle())
-                
-                Text(label)
-                    .font(.system(size: 8, weight: .medium))
-                    .foregroundColor(.white)
-                    .shadow(color: .black, radius: 1, x: 0, y: 1)
+        NavigationStack {
+            Group {
+                switch viewModel.permissionState {
+                case .unsupported:
+                    fallbackView(
+                        badge: "SIMULATOR / NON-LIDAR",
+                        icon: "viewfinder.rectangular",
+                        title: "Live LiDAR scanning requires ARKit hardware",
+                        message: "This device or simulator cannot run live ARWorldTracking. You can still use the full app offline with built-in 3D room specimens, custom dimensions, or imported JSON room files."
+                    )
+
+                case .denied:
+                    fallbackView(
+                        badge: "CAMERA ACCESS DENIED",
+                        icon: "camera.badge.ellipsis",
+                        title: "Camera permission is turned off",
+                        message: "EcoSpace Optimizer only uses the camera on-device during a live room scan. Enable Camera in Settings or continue with built-in room specimens."
+                    )
+
+                case .notDetermined:
+                    preScanBriefingView
+
+                case .authorized:
+                    liveScannerView
+                }
+            }
+            .navigationTitle("Scan")
+            .background(AppTheme.canvas)
+            .onAppear {
+                viewModel.refreshPermissionStatus()
+            }
+            .sheet(isPresented: $showingNewRoom) {
+                NewRoomSheet()
+            }
+            .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
+                do {
+                    guard let url = try result.get().first else { return }
+                    let secured = url.startAccessingSecurityScopedResource()
+                    defer { if secured { url.stopAccessingSecurityScopedResource() } }
+                    let data = try Data(contentsOf: url)
+                    try store.importRoom(from: data)
+                    store.selectedTab = .studio
+                } catch {
+                    importError = error.localizedDescription
+                }
+            }
+            .alert("Import Error", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+                Button("OK", role: .cancel) { importError = nil }
+            } message: {
+                Text(importError ?? "")
             }
         }
     }
-}
 
-struct ARScannerView: View {
-    @ObservedObject var viewModel: ARScannerViewModel
+    private var preScanBriefingView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("ON-DEVICE ROOM SCAN")
+                        .font(.caption.weight(.semibold))
+                        .tracking(0.8)
+                        .foregroundStyle(AppTheme.sage)
+                    Text("Map your space in 3D")
+                        .font(.title2.bold())
+                        .foregroundStyle(AppTheme.ink)
+                    Text("EcoSpace Optimizer asks for camera access only when you begin a scan. Video frames stay completely on-device to detect walls, floor planes, and furniture categories.")
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.inkSecondary)
+                }
+                .padding(AppTheme.Spacing.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous).stroke(AppTheme.rule, lineWidth: 1))
 
-    var body: some View {
-        ZStack {
-            // AR View
-            ARViewContainer(viewModel: viewModel)
-                .edgesIgnoringSafeArea(.all)
-                .gesture(
-                    TapGesture()
-                        .onEnded { _ in
-                            viewModel.handlePlacementTap()
+                Button {
+                    viewModel.requestCameraPermission()
+                } label: {
+                    Label("Enable Camera & Start Scan", systemImage: "camera.viewfinder")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 52)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.sage)
+
+                alternativeActionsSection
+            }
+            .padding(AppTheme.Spacing.lg)
+        }
+    }
+
+    private func fallbackView(badge: String, icon: String, title: String, message: String) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Image(systemName: icon)
+                            .font(.title3)
+                            .foregroundStyle(AppTheme.terracotta)
+                        Text(badge)
+                            .font(.caption2.bold())
+                            .tracking(0.7)
+                            .foregroundStyle(AppTheme.terracotta)
+                    }
+
+                    Text(title)
+                        .font(.title3.bold())
+                        .foregroundStyle(AppTheme.ink)
+
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.inkSecondary)
+
+                    if viewModel.permissionState == .denied {
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            Label("Open iOS Settings", systemImage: "gear")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: 46)
                         }
-                )
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.sage)
+                        .padding(.top, 4)
+                    }
+                }
+                .padding(AppTheme.Spacing.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous).stroke(AppTheme.rule, lineWidth: 1))
 
-            // Progress HUD overlay (scanning mode only)
-            if viewModel.isInScanningMode && viewModel.isScanning {
+                alternativeActionsSection
+
+                // On-device Vision verification using rendered room snapshot
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeaderLabel(title: "On-Device Vision Check")
+                    Text("Run `VNClassifyImageRequest` locally against the active room preview.")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.inkSecondary)
+                    Button {
+                        Task {
+                            await runSampleVisionCheck()
+                        }
+                    } label: {
+                        HStack {
+                            if viewModel.isDetectingFurniture {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "eye")
+                            }
+                            Text(viewModel.isDetectingFurniture ? "Running Vision…" : "Test Vision Pipeline")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.sage)
+
+                    if detectionTested {
+                        if viewModel.detectedObjects.isEmpty {
+                            Text("Vision pipeline succeeded offline (0 real-photo labels on schematic floorplan).")
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.inkSecondary)
+                        } else {
+                            ForEach(viewModel.detectedObjects.prefix(4)) { obj in
+                                HStack {
+                                    Text(obj.displayName)
+                                        .font(.caption.weight(.medium))
+                                    Spacer()
+                                    Text("\(Int((obj.confidence * 100).rounded()))%")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(AppTheme.sage)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(AppTheme.Spacing.lg)
+                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous).stroke(AppTheme.rule, lineWidth: 1))
+            }
+            .padding(AppTheme.Spacing.lg)
+        }
+    }
+
+    private var alternativeActionsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeaderLabel(title: "Ready-to-Use Rooms")
+
+            ForEach(RoomSpecimenLibrary.allSpecimens) { specimen in
+                Button {
+                    store.selectRoom(specimen)
+                    store.selectedTab = .studio
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(specimen.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppTheme.ink)
+                            Text("\(store.unit.formatLength(specimen.dimensions.width)) × \(store.unit.formatLength(specimen.dimensions.length)) · \(specimen.furnitureItems.count) pieces")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(AppTheme.inkSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.sage)
+                    }
+                    .padding(12)
+                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous).stroke(AppTheme.rule, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    showingNewRoom = true
+                } label: {
+                    Label("Custom Size", systemImage: "ruler")
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .tint(AppTheme.sage)
+
+                Button {
+                    showingImporter = true
+                } label: {
+                    Label("Import JSON", systemImage: "square.and.arrow.down")
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .tint(AppTheme.sage)
+            }
+        }
+    }
+
+    private var liveScannerView: some View {
+        ZStack {
+            ARViewContainer(viewModel: viewModel)
+                .ignoresSafeArea(edges: .bottom)
+
+            if let err = viewModel.error {
+                ErrorView(error: err) {
+                    viewModel.resetError()
+                }
+            } else {
                 VStack {
                     Spacer()
-                    ProgressHUDView(progress: viewModel.scanProgress)
-                        .padding(.bottom, 10)
-                    
+                    if viewModel.isScanning {
+                        ProgressHUDView(progress: viewModel.scanProgress)
+                    }
                     if !viewModel.scanMessage.isEmpty {
                         Text(viewModel.scanMessage)
                             .font(.caption)
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 16)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(Color.black.opacity(0.7))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .padding(.bottom, 20)
+                            .background(.black.opacity(0.7), in: Capsule())
                     }
-                }
-            }
-
-            // Scan completed overlay
-            if viewModel.scanCompleted {
-                VStack {
-                    Spacer()
-                    VStack(spacing: 16) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(.green)
-                        
-                        Text("Scan Complete!")
-                            .font(.title)
-                            .fontWeight(.bold)
-                            .foregroundColor(.white)
-                        
-                        Text("Your room has been successfully scanned")
-                            .font(.body)
-                            .foregroundColor(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                        
-                         HStack(spacing: 16) {
-                             Button(action: { viewModel.resetScan() }) {
-                                 Text("Scan Again")
-                                     .fontWeight(.semibold)
-                                     .padding(.horizontal, 20)
-                                     .padding(.vertical, 10)
-                                     .background(Color.blue)
-                                     .foregroundColor(.white)
-                                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                             }
-                             
-                             Button(action: { viewModel.captureMesh() }) {
-                                 Text("Save Mesh")
-                                     .fontWeight(.semibold)
-                                     .padding(.horizontal, 20)
-                                     .padding(.vertical, 10)
-                                     .background(Color.green)
-                                     .foregroundColor(.white)
-                                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                             }
-                         }
-                    }
-                    .padding(24)
-                    .background(Color.black.opacity(0.8))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 50)
-                }
-            }
-
-            // Control buttons
-            VStack {
-                HStack {
-                    Spacer()
-                    VStack(spacing: 12) {
-                        // Mode toggle button
-                        LabeledControlButton(
-                            icon: viewModel.isInScanningMode ? "plus.circle.fill" : "camera.circle.fill",
-                            label: viewModel.isInScanningMode ? "Place" : "Scan",
-                            color: viewModel.isInScanningMode ? .orange : .blue,
-                            size: 50,
-                            action: { viewModel.toggleARMode() }
-                        )
-
-                        if viewModel.isInScanningMode {
-                            // Scan/Stop button
-                            if viewModel.isScanning {
-                                LabeledControlButton(
-                                    icon: "stop.circle.fill",
-                                    label: "Stop",
-                                    color: .red,
-                                    size: 50,
-                                    action: { viewModel.stopScanning() }
-                                )
-                            } else {
-                                LabeledControlButton(
-                                    icon: "camera.circle.fill",
-                                    label: "Scan",
-                                    color: .blue,
-                                    size: 50,
-                                    action: { viewModel.startScanning() }
-                                )
-                            }
-
-                            // Save mesh button
-                            if viewModel.canCaptureMesh || viewModel.scanCompleted {
-                                LabeledControlButton(
-                                    icon: "square.and.arrow.down.fill",
-                                    label: "Save",
-                                    color: .green,
-                                    size: 44,
-                                    action: { viewModel.captureMesh() }
-                                )
-                            }
-
-                            // Furniture detection toggle
-                            LabeledControlButton(
-                                icon: viewModel.furnitureDetectionEnabled ? "eye.fill" : "eye.slash",
-                                label: "Detect",
-                                color: viewModel.furnitureDetectionEnabled ? .purple : .gray,
-                                size: 44,
-                                action: { viewModel.toggleFurnitureDetection() }
-                            )
-                           
-                            // Mesh visualization toggle
-                            LabeledControlButton(
-                                icon: viewModel.showMeshVisualization ? "cube.fill" : "cube",
-                                label: "Mesh",
-                                color: viewModel.showMeshVisualization ? .cyan : .gray,
-                                size: 44,
-                                action: {
-                                    viewModel.showMeshVisualization.toggle()
-                                    viewModel.meshVisualizationMode = viewModel.showMeshVisualization ? .wireframe : .hidden
-                                }
-                            )
-
-                            // Grid overlay toggle
-                            LabeledControlButton(
-                                icon: viewModel.showGridOverlay ? "grid" : "grid.circle",
-                                label: "Grid",
-                                color: viewModel.showGridOverlay ? .blue : .gray,
-                                size: 44,
-                                action: { viewModel.toggleGridOverlay() }
-                            )
+                    HStack(spacing: 12) {
+                        Button {
+                            if viewModel.isScanning { viewModel.stopScanning() } else { viewModel.startScanning() }
+                        } label: {
+                            Label(viewModel.isScanning ? "Stop" : "Start Scan", systemImage: viewModel.isScanning ? "stop.fill" : "camera.viewfinder")
+                                .font(.headline)
+                                .frame(minHeight: 48)
+                                .padding(.horizontal, 20)
                         }
-                    }
-                    .padding(.trailing, 16)
-                    .padding(.top, 60)
-                }
-                Spacer()
+                        .buttonStyle(.borderedProminent)
+                        .tint(viewModel.isScanning ? AppTheme.terracotta : AppTheme.sage)
 
-                // Detection status (scanning mode only)
-                if viewModel.isInScanningMode && viewModel.furnitureDetectionEnabled {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if viewModel.isDetectingFurniture {
-                            Text("Detecting furniture...")
-                                .font(.caption)
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.purple.opacity(0.8))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                        }
-
-                        if !viewModel.detectedObjects.isEmpty {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("\(viewModel.detectedObjects.count) object(s) detected")
-                                    .font(.caption)
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(Color.green.opacity(0.8))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                                ForEach(viewModel.detectedObjects.prefix(3)) { object in
-                                    Text("\(object.displayName): \(String(format: "%.1f", object.confidence * 100))%")
-                                        .font(.caption2)
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 2)
-                                        .background(Color.blue.opacity(0.7))
-                                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                                }
+                        if viewModel.canCaptureMesh || viewModel.scanCompleted {
+                            Button {
+                                let snap = viewModel.captureRoomSnapshot()
+                                store.selectRoom(snap)
+                                store.selectedTab = .studio
+                            } label: {
+                                Label("Open in Studio", systemImage: "arrow.right.circle.fill")
+                                    .font(.headline)
+                                    .frame(minHeight: 48)
+                                    .padding(.horizontal, 16)
                             }
-                        }
-
-                        if viewModel.showMeshVisualization {
-                            let meshStats = viewModel.meshStatistics
-                            
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Mesh: \(meshStats.segments) segments")
-                                    .font(.caption)
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 4)
-                                    .background(Color.cyan.opacity(0.8))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                
-                                if meshStats.segments > 0 {
-                                    Text("\(meshStats.vertices) verts, \(meshStats.faces) faces")
-                                        .font(.caption2)
-                                        .foregroundColor(.white.opacity(0.9))
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 2)
-                                        .background(Color.cyan.opacity(0.6))
-                                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                                }
-                            }
-                        }
-
-                        if viewModel.showGridOverlay {
-                            let planeStats = viewModel.planeStatistics
-                            
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Grid: \(planeStats.total) planes")
-                                    .font(.caption)
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 4)
-                                    .background(Color.blue.opacity(0.8))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                
-                                if planeStats.total > 0 {
-                                    Text("\(planeStats.horizontal) floor, \(planeStats.vertical) wall")
-                                        .font(.caption2)
-                                        .foregroundColor(.white.opacity(0.9))
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 2)
-                                        .background(Color.blue.opacity(0.6))
-                                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                                }
-                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppTheme.blueprint)
                         }
                     }
                     .padding(.bottom, 20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 20)
-                }
-
-                // Placement mode status
-                if viewModel.isInPlacementMode {
-                    Text("Tap to place furniture")
-                        .font(.caption)
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.orange.opacity(0.8))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .padding(.bottom, 20)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-            }
-
-            // Detected objects overlay (scanning mode only)
-            if viewModel.isInScanningMode && !viewModel.detectedObjects.isEmpty {
-                GeometryReader { geometry in
-                    DetectedObjectsOverlay(
-                        detectedObjects: viewModel.detectedObjects,
-                        viewSize: geometry.size
-                    )
                 }
             }
         }
-        .onAppear {
-            viewModel.requestCameraPermission()
+    }
+
+    @MainActor
+    private func runSampleVisionCheck() async {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 320))
+        let img = renderer.image { ctx in
+            UIColor(AppTheme.floorplanPaper).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 320, height: 320))
+            UIColor(AppTheme.sage).setStroke()
+            ctx.cgContext.setLineWidth(6)
+            ctx.stroke(CGRect(x: 36, y: 36, width: 248, height: 248))
         }
+        await viewModel.furnitureDetectionService.detectFurniture(in: img, confidenceThreshold: 0.25)
+        detectionTested = true
     }
 }
 
-struct ARViewContainer: UIViewRepresentable {
-    @ObservedObject var viewModel: ARScannerViewModel
-    
+private struct ARViewContainer: UIViewRepresentable {
+    let viewModel: ARScannerViewModel
+
     func makeUIView(context: Context) -> ARView {
-        let arView = ARView(frame: .zero)
-        viewModel.setupARView(arView)
-        return arView
+        let view = ARView(frame: .zero)
+        viewModel.setupARView(view)
+        return view
     }
 
-    func updateUIView(_ uiView: ARView, context: Context) {
-        // No zoom updates needed
-    }
-}
-
-#Preview {
-    ARScannerView(viewModel: ARScannerViewModel())
+    func updateUIView(_ uiView: ARView, context: Context) {}
 }

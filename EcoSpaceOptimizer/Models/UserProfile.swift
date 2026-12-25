@@ -2,11 +2,11 @@
 //  UserProfile.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  SwiftData user preferences model and Sendable enums.
 //
 
-import SwiftData
 import Foundation
+import SwiftData
 
 @Model
 final class UserProfile {
@@ -22,8 +22,8 @@ final class UserProfile {
         id: UUID = UUID(),
         name: String = "",
         spaceSize: SpaceSize = .studio,
-        vibePreferences: [VibePreference] = [],
-        goals: [UserGoal] = [],
+        vibePreferences: [VibePreference] = [.bohoEco, .minimalist],
+        goals: [UserGoal] = [.saveEnergy, .declutter],
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -37,27 +37,44 @@ final class UserProfile {
     }
 }
 
-enum SpaceSize: String, Codable {
+nonisolated enum SpaceSize: String, Codable, CaseIterable, Hashable, Identifiable, Sendable {
     case studio = "Studio"
     case oneBedroom = "1 Bedroom"
     case twoBedroom = "2 Bedroom"
     case threeBedroom = "3+ Bedroom"
     case tinyHome = "Tiny Home"
+
+    var id: String { rawValue }
 }
 
-enum VibePreference: String, Codable {
+nonisolated enum VibePreference: String, Codable, CaseIterable, Hashable, Identifiable, Sendable {
     case minimalist = "Minimalist"
     case bohoEco = "Boho Eco"
     case techForward = "Tech Forward"
     case cozy = "Cozy"
     case industrial = "Industrial"
     case scandinavian = "Scandinavian"
+
+    var id: String { rawValue }
+
+    var symbolName: String {
+        switch self {
+        case .minimalist: return "square.grid.2x2"
+        case .bohoEco: return "leaf"
+        case .techForward: return "desktopcomputer"
+        case .cozy: return "sofa"
+        case .industrial: return "cube.transparent"
+        case .scandinavian: return "sun.max"
+        }
+    }
 }
 
-enum UserGoal: String, Codable {
+nonisolated enum UserGoal: String, Codable, CaseIterable, Hashable, Identifiable, Sendable {
     case saveEnergy = "Save Energy"
     case declutter = "Declutter"
     case hostMore = "Host More"
     case workFromHome = "Work from Home"
     case familyFriendly = "Family Friendly"
+
+    var id: String { rawValue }
 }

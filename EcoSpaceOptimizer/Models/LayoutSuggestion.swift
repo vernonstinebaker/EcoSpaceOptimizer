@@ -2,11 +2,11 @@
 //  LayoutSuggestion.swift
 //  EcoSpaceOptimizer
 //
-//  Created by opencode on 2025-01-27.
+//  SwiftData persisted suggestion record and Sendable ImprovementMetrics.
 //
 
-import SwiftData
 import Foundation
+import SwiftData
 
 @Model
 final class LayoutSuggestion {
@@ -18,6 +18,8 @@ final class LayoutSuggestion {
     var improvementMetrics: ImprovementMetrics
     var createdAt: Date
     var isApplied: Bool
+    var beforeSnapshotData: Data?
+    var afterSnapshotData: Data?
 
     init(
         id: UUID = UUID(),
@@ -27,7 +29,9 @@ final class LayoutSuggestion {
         afterLayoutId: UUID,
         improvementMetrics: ImprovementMetrics = ImprovementMetrics(),
         createdAt: Date = Date(),
-        isApplied: Bool = false
+        isApplied: Bool = false,
+        beforeSnapshotData: Data? = nil,
+        afterSnapshotData: Data? = nil
     ) {
         self.id = id
         self.title = title
@@ -37,30 +41,32 @@ final class LayoutSuggestion {
         self.improvementMetrics = improvementMetrics
         self.createdAt = createdAt
         self.isApplied = isApplied
+        self.beforeSnapshotData = beforeSnapshotData
+        self.afterSnapshotData = afterSnapshotData
     }
 
-    // Computed properties
     var improvementPercentage: Double {
         improvementMetrics.overallScore
     }
 
     var isSignificantImprovement: Bool {
-        improvementPercentage > 15.0 // More than 15% improvement
+        improvementPercentage >= 5.0
     }
 }
 
-struct ImprovementMetrics: Codable, Sendable {
-    var spaceEfficiency: Double // 0-100, higher is better
-    var walkwayOptimization: Double // 0-100, higher is better
-    var vibeAlignment: Double // 0-100, higher is better
-    var energyEfficiency: Double // 0-100, higher is better
+nonisolated struct ImprovementMetrics: Codable, Equatable, Hashable, Sendable {
+    var spaceEfficiency: Double // 0-100
+    var walkwayOptimization: Double // 0-100
+    var vibeAlignment: Double // 0-100
+    var energyEfficiency: Double // 0-100
     var costSavings: Double // estimated annual savings in USD
 
     var overallScore: Double {
-        // Weighted average of all metrics
-        let weights = [0.25, 0.25, 0.25, 0.15, 0.10] // Sum to 1.0
-        let scores = [spaceEfficiency, walkwayOptimization, vibeAlignment, energyEfficiency, costSavings / 100.0] // Normalize cost
-        return zip(weights, scores).map(*).reduce(0, +)
+        let weighted = (spaceEfficiency * 0.25) +
+            (walkwayOptimization * 0.25) +
+            (vibeAlignment * 0.25) +
+            (energyEfficiency * 0.25)
+        return min(100.0, max(0.0, weighted))
     }
 
     init(
